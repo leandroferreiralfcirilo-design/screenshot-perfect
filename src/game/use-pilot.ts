@@ -5,19 +5,37 @@ const STORAGE_KEY = "cyber-survivor:pilot:v1";
 const PROFILE_KEY = "cyber-survivor:profile:v1";
 
 type LocalProfile = { name: string; avatar: string };
+type JsonRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is JsonRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 function readProgress(): Progress {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...blankProgress, upgrades: { ...blankProgress.upgrades } };
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return { ...blankProgress, upgrades: { ...blankProgress.upgrades } };
-    const value = parsed as Partial<Progress>;
+    if (!isRecord(parsed)) return { ...blankProgress, upgrades: { ...blankProgress.upgrades } };
+    const storedUpgrades = isRecord(parsed.upgrades) ? parsed.upgrades : {};
+    const upgrades = { ...blankProgress.upgrades };
+    for (const key of ["health", "fire", "speed", "coins"] as const) {
+      const value = storedUpgrades[key];
+      if (typeof value === "number" && Number.isFinite(value) && value >= 0) upgrades[key] = value;
+    }
+    const history = Array.isArray(parsed.history)
+      ? parsed.history.filter((entry): entry is Progress["history"][number] => {
+          if (!isRecord(entry)) return false;
+          return typeof entry.seconds === "number" && typeof entry.wave === "number" && typeof entry.coins === "number";
+        }).slice(0, 20)
+      : [];
     return {
-      ...blankProgress,
-      ...value,
-      upgrades: { ...blankProgress.upgrades, ...(value.upgrades ?? {}) },
-      history: Array.isArray(value.history) ? value.history.slice(0, 20) : [],
+      coins: typeof parsed.coins === "number" && Number.isFinite(parsed.coins) ? Math.max(0, parsed.coins) : 0,
+      best_time: typeof parsed.best_time === "number" ? Math.max(0, parsed.best_time) : 0,
+      best_wave: typeof parsed.best_wave === "number" ? Math.max(0, parsed.best_wave) : 0,
+      runs: typeof parsed.runs === "number" ? Math.max(0, parsed.runs) : 0,
+      upgrades,
+      history,
     };
   } catch {
     return { ...blankProgress, upgrades: { ...blankProgress.upgrades } };
@@ -29,11 +47,10 @@ function readProfile(): LocalProfile {
     const raw = window.localStorage.getItem(PROFILE_KEY);
     if (!raw) return { name: "Piloto visitante", avatar: "" };
     const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === "object") {
-      const value = parsed as Partial<LocalProfile>;
+    if (isRecord(parsed)) {
       return {
-        name: typeof value.name === "string" ? value.name : "Piloto visitante",
-        avatar: typeof value.avatar === "string" ? value.avatar : "",
+        name: typeof parsed.name === "string" ? parsed.name : "Piloto visitante",
+        avatar: typeof parsed.avatar === "string" ? parsed.avatar : "",
       };
     }
   } catch {
@@ -46,14 +63,12 @@ export function usePilot() {
   const [progress, setProgress] = useState<Progress>({ ...blankProgress, upgrades: { ...blankProgress.upgrades } });
   const [name, setName] = useState("Piloto visitante");
   const [avatar, setAvatar] = useState("");
-  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     setProgress(readProgress());
     const profile = readProfile();
     setName(profile.name);
     setAvatar(profile.avatar);
-    setReady(true);
   }, []);
 
   const persist = useCallback(async (next: Progress) => {
@@ -66,9 +81,8 @@ export function usePilot() {
   }, []);
 
   const profile = useCallback(async (displayName: string, avatarUrl: string) => {
-    const next = { name: displayName, avatar: avatarUrl };
     try {
-      window.localStorage.setItem(PROFILE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(PROFILE_KEY, JSON.stringify({ name: displayName, avatar: avatarUrl }));
       setName(displayName);
       setAvatar(avatarUrl);
     } catch {
@@ -76,5 +90,5 @@ export function usePilot() {
     }
   }, []);
 
-  return { userId: "", name, avatar, progress, persist, profile, error: ready ? "" : "" };
+  return { name, avatar, progress, persist, profile, error: "" };
 }
