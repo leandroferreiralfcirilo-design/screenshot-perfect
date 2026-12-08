@@ -32,6 +32,7 @@ export type RunStats = {
   hp: number;
   xp: number;
   boss: number;
+  propellant: number;
 };
 export const emptyStats: RunStats = {
   seconds: 0,
@@ -42,4 +43,5 @@ export const emptyStats: RunStats = {
   hp: 100,
   xp: 0,
   boss: 0,
+  propellant: 100,
 };
