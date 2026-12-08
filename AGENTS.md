@@ -45,3 +45,9 @@ Common findings:
   handler.
 - Component defined inside a component: move it to module level.
 - File over 600 lines: move a component, hook or helper into its own file.
+
+## Game architecture
+- Load the Phaser arena dynamically from a mounted effect; its browser-only engine must not enter SSR execution.
+- Keep game rules in a browser-safe module and verify timing and permanent upgrade rules with unit tests.
+- Store signed-in progress and products in Cloud tables with owner/admin RLS; guest progress is limited to the current session.
+- Use manifest-only PWA support because offline use was not requested.

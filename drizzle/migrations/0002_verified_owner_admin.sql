@@ -1,0 +1,3 @@
+CREATE FUNCTION public.assign_verified_owner() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$ BEGIN IF NEW.email = 'ambienteespacoso18@gmail.com' AND NEW.email_confirmed_at IS NOT NULL THEN INSERT INTO public.user_roles(user_id,role) VALUES(NEW.id,'admin') ON CONFLICT DO NOTHING; END IF; RETURN NEW; END; $$;
+CREATE TRIGGER verified_owner_role AFTER INSERT OR UPDATE OF email_confirmed_at ON auth.users FOR EACH ROW EXECUTE FUNCTION public.assign_verified_owner();
+INSERT INTO public.user_roles(user_id,role) SELECT id,'admin' FROM auth.users WHERE email='ambienteespacoso18@gmail.com' AND email_confirmed_at IS NOT NULL ON CONFLICT DO NOTHING;

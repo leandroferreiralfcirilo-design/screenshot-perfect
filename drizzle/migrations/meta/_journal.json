@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796720135805,
+      "tag": "0000_cyber_survivor_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796720189335,
+      "tag": "0001_pilot_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796720282122,
+      "tag": "0002_verified_owner_admin",
+      "breakpoints": true
+    }
+  ]
+}
