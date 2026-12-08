@@ -4,7 +4,6 @@ import { ArrowLeft, Plus, Pencil, Trash2, ShieldCheck, X, ShoppingBag } from "lu
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { getProducts, safeHttps, type Product } from "@/game/data";
-import { usePilot } from "@/game/use-pilot";
 import { AuthDialog } from "@/game/AuthDialog";
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -22,7 +21,7 @@ export const Route = createFileRoute("/admin")({
 });
 const blank = { name: "", image_url: "", affiliate_url: "", store: "Shopee" };
 function Admin() {
-  const pilot = usePilot();
+  const [userId, setUserId] = useState("");
   const [allowed, setAllowed] = useState(false),
     [auth, setAuth] = useState(false),
     [items, setItems] = useState<Product[]>([]),
@@ -32,13 +31,17 @@ function Admin() {
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!pilot.userId) {
-      setAllowed(false);
-      return;
-    }
-    Promise.resolve(supabase.rpc("has_role", { _user_id: pilot.userId, _role: "admin" }))
-      .then(({ data, error }) => {
-        setAllowed(data === true && !error);
+    supabase.auth.getUser().then(({ data }) => {
+      const currentUserId = data.user?.id ?? "";
+      setUserId(currentUserId);
+      if (!currentUserId) {
+        setAllowed(false);
+        return;
+      }
+      return supabase.rpc("has_role", { _user_id: currentUserId, _role: "admin" });
+    })
+      .then((result) => {
+        if (result) setAllowed(result.data === true && !result.error);
       })
       .catch(() => setMessage("Não foi possível verificar o acesso."));
   }, [pilot.userId]);
@@ -155,11 +158,11 @@ function Admin() {
             <ShieldCheck className="text-primary size-10" />
             <h2>Acesso restrito ao administrador</h2>
             <p>
-              {pilot.userId
+              {userId
                 ? "Esta conta não tem permissão para gerenciar produtos."
                 : "Entre com sua conta autorizada para gerenciar o catálogo."}
             </p>
-            {!pilot.userId && (
+            {!userId && (
               <Button variant="neon" onClick={() => setAuth(true)}>
                 Entrar na conta
               </Button>
