@@ -955,3 +955,22 @@ button {
   .hud-energy { display: none; }
   .hud-score { min-width: auto; font-size: 10px; }
 }
+
+.boss-warning {
+  position: absolute;
+  z-index: 3;
+  top: 112px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: #ff7b86;
+  font: 700 12px var(--font-display);
+  letter-spacing: 0.2em;
+  text-shadow: 0 0 14px rgba(255, 65, 92, 0.75);
+  animation: boss-warning-pulse 0.65s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+@keyframes boss-warning-pulse {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
