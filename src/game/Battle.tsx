@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Pause, Play, Zap, Coins, X, Gift } from "lucide-react";
+import { ArrowLeft, Pause, Play, Zap, Coins, X, Gift, Gauge, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Arena } from "./engine";
 import {
@@ -107,10 +107,14 @@ export function Battle({
             ONDA {stats.wave} · NÍVEL {stats.level}
           </div>
         </div>
-        <span className="flex gap-2 text-gold">
-          <Coins size={16} />
-          {stats.coins}
-        </span>
+        <div className="hud-energy">
+          <span><Gauge size={13} /> PROPULSÃO</span>
+          <div className="meter"><progress value={100} max={100} /></div>
+        </div>
+        <div className="hud-score">
+          <span className="text-gold"><Coins size={16} /> {stats.coins}</span>
+          <span><Target size={14} /> x{(1 + Math.floor(stats.kills / 10) * 0.1).toFixed(1)} COMBO</span>
+        </div>
         <Button
           variant="panel"
           size="icon"
