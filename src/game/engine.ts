@@ -213,7 +213,7 @@ export class Arena extends Phaser.Scene {
     const target=this.nearestEnemy();
     const angle=target ? Phaser.Math.Angle.Between(p.x,p.y,target.sprite.x,target.sprite.y) : -Math.PI/2;
     this.spawnMissile(p.x,p.y-18,angle);
-    this.bridge.notice("MÍSSIL TELEG GUIADO LANÇADO","skill");
+    this.bridge.notice("MÍSSIL TELEGUIDADO LANÇADO","skill");
     this.synth(260,0.18);
   }
   activateBoost() {
