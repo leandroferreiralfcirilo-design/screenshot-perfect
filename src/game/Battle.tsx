@@ -69,13 +69,13 @@ export function Battle({ upgrades, muted, product, finish }: {
       <div className="control-hint">WASD / SETAS · ESPAÇO PARA ATIRAR</div>
       <div className="combat-actions">
         <button type="button" className="combat-action missile" aria-label="Disparar míssil teleguiado"
-          disabled={!missileReady} onPointerDown={e=>e.preventDefault()} onClick={()=>scene.current?.activateMissile()}>
-          <Rocket size={21}/><span>MÍSSIL</span><small>{missileReady?"PRONTO":"RECARGA"}</small>
+          disabled={!missileReady} onClick={()=>scene.current?.activateMissile()}>
+          <Rocket size={21}/><span>MÍSSIL</span><small>{missileReady?"PRONTO":Math.ceil(4-(stats.seconds-(scene.current?.lastMissile??-10)))+"s"}</small>
         </button>
         <button type="button" className="combat-action boost" aria-label="Turbo e esquiva"
           disabled={!boostReady} onPointerDown={e=>{e.preventDefault();scene.current?.activateBoost();}}
-          onPointerUp={()=>scene.current?.setBoosting(false)} onPointerLeave={()=>scene.current?.setBoosting(false)}>
-          <Wind size={21}/><span>TURBO</span><small>{boostReady?"PRONTO":"RECARGA"}</small>
+          onPointerUp={()=>scene.current?.setBoosting(false)} onPointerLeave={()=>scene.current?.setBoosting(false)} onPointerCancel={()=>scene.current?.setBoosting(false)}>
+          <Wind size={21}/><span>TURBO</span><small>{boostReady?"PRONTO":Math.ceil(3-(stats.seconds-(scene.current?.lastBoost??-10)))+"s"}</small>
         </button>
         <button type="button" className="combat-action fire" aria-label="Segure para disparar"
           onPointerDown={e=>{e.preventDefault();scene.current?.setFiring(true);}}
