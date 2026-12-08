@@ -31,20 +31,28 @@ function Admin() {
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      const currentUserId = data.user?.id ?? "";
-      setUserId(currentUserId);
-      if (!currentUserId) {
-        setAllowed(false);
-        return;
+    let active = true;
+    async function verifyAdmin() {
+      try {
+        const { data } = await supabase.auth.getUser();
+        const currentUserId = data.user?.id ?? "";
+        if (!active) return;
+        setUserId(currentUserId);
+        if (!currentUserId) {
+          setAllowed(false);
+          return;
+        }
+        const result = await supabase.rpc("has_role", { _user_id: currentUserId, _role: "admin" });
+        if (active) setAllowed(result.data === true && !result.error);
+      } catch {
+        if (active) setMessage("Não foi possível verificar o acesso.");
       }
-      return supabase.rpc("has_role", { _user_id: currentUserId, _role: "admin" });
-    })
-      .then((result) => {
-        if (result) setAllowed(result.data === true && !result.error);
-      })
-      .catch(() => setMessage("Não foi possível verificar o acesso."));
-  }, [pilot.userId]);
+    }
+    void verifyAdmin();
+    return () => {
+      active = false;
+    };
+  }, []);
   useEffect(() => {
     if (allowed)
       getProducts()
