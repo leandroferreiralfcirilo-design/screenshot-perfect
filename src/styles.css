@@ -927,3 +927,31 @@ button {
     height: 305px;
   }
 }
+
+/* Combat HUD refinado */
+.arena-hud {
+  background: linear-gradient(180deg, rgba(8, 18, 34, 0.98), rgba(4, 10, 20, 0.96));
+  border-bottom: 1px solid rgba(70, 205, 255, 0.22);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+  color: #d9f5ff;
+}
+.arena-hud .display strong {
+  color: #f2fbff;
+  text-shadow: 0 0 16px rgba(66, 220, 255, 0.4);
+  letter-spacing: 0.08em;
+}
+.hud-life > span, .hud-energy > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 10px/1.2 var(--font-display);
+  letter-spacing: 0.12em;
+}
+.hud-energy { width: 130px; color: #72dfff; }
+.hud-energy progress::-webkit-progress-value { background: #55cfff; }
+.hud-score { display: grid; gap: 5px; min-width: 88px; font: 600 11px var(--font-display); }
+.hud-score span { display: flex; align-items: center; gap: 6px; }
+@media (max-width: 560px) {
+  .hud-energy { display: none; }
+  .hud-score { min-width: auto; font-size: 10px; }
+}
