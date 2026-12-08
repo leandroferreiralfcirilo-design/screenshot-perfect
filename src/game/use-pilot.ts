@@ -12,6 +12,9 @@ export function usePilot() {
     const user = data.user;
     if (!user) {
       setUserId("");
+      setName("Piloto visitante");
+      setAvatar("");
+      setProgress({ ...blankProgress, upgrades: { ...blankProgress.upgrades } });
       return;
     }
     setUserId(user.id);

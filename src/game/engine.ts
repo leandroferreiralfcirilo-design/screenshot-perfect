@@ -1,4 +1,5 @@
 import * as Phaser from "phaser";
+import { arenaPalette } from "./palette";
 import {
   BOSS_INTERVAL,
   emptyStats,
@@ -14,7 +15,7 @@ export type GameBridge = {
   chest: () => void;
 };
 type Enemy = {
-  sprite: Phaser.GameObjects.Arc;
+  sprite: Phaser.GameObjects.Container;
   hp: number;
   max: number;
   kind: number;
@@ -41,14 +42,17 @@ export class Arena extends Phaser.Scene {
   lastHit = 0;
   lastBoss = 0;
   emitted = 0;
-  origin?: { x: number; y: number };
+  origin: { x: number; y: number } | undefined;
   move = { x: 0, y: 0 };
   joystick?: Phaser.GameObjects.Arc;
   knob?: Phaser.GameObjects.Arc;
   bonuses: Record<string, number> = {};
-  keys?: Phaser.Types.Input.Keyboard.CursorKeys;
+  keys: Phaser.Types.Input.Keyboard.CursorKeys | undefined;
   audio?: AudioContext;
   muted = false;
+  palette = { cyan: 0, mint: 0, violet: 0, gold: 0, red: 0, grid: 0, armor: 0, star: 0 };
+  shieldVisual?: Phaser.GameObjects.Arc;
+  droneVisual?: Phaser.GameObjects.Container;
   constructor(bridge: GameBridge, upgrades: Upgrades, muted: boolean) {
     super("arena");
     this.bridge = bridge;
@@ -56,13 +60,14 @@ export class Arena extends Phaser.Scene {
     this.muted = muted;
   }
   create() {
+    this.palette = arenaPalette();
     const w = this.scale.width,
       h = this.scale.height;
     const css = getComputedStyle(document.documentElement);
     const background = css.getPropertyValue("--arena-space").trim();
     this.cameras.main.setBackgroundColor(background);
     const grid = this.add.graphics();
-    grid.lineStyle(1, 0x143039, 0.35);
+    grid.lineStyle(1, this.palette.grid, 0.35);
     for (let x = 0; x < w; x += 60) grid.lineBetween(x, 0, x, h);
     for (let y = 0; y < h; y += 60) grid.lineBetween(0, y, w, y);
     for (let i = 0; i < 130; i++)
@@ -70,17 +75,17 @@ export class Arena extends Phaser.Scene {
         Phaser.Math.Between(0, w),
         Phaser.Math.Between(0, h),
         Phaser.Math.FloatBetween(0.5, 1.5),
-        0xa9dce4,
+        this.palette.star,
         Phaser.Math.FloatBetween(0.15, 0.6),
       );
     const ship = this.add.graphics();
-    ship.fillStyle(0x132832);
-    ship.lineStyle(2, 0x00f0ff);
+    ship.fillStyle(this.palette.armor);
+    ship.lineStyle(2, this.palette.cyan);
     ship.fillTriangle(0, -22, -16, 17, 16, 17);
     ship.strokeTriangle(0, -22, -16, 17, 16, 17);
-    ship.fillStyle(0x00f0ff);
+    ship.fillStyle(this.palette.cyan);
     ship.fillRect(-4, 0, 8, 10);
-    const flame = this.add.circle(0, 22, 5, 0x00ff88);
+    const flame = this.add.circle(0, 22, 5, this.palette.mint);
     this.tweens.add({
       targets: flame,
       scaleY: 2,
@@ -93,12 +98,12 @@ export class Arena extends Phaser.Scene {
     this.state.hp = maxHealth(this.upgrades.health);
     this.keys = this.input.keyboard?.createCursorKeys();
     this.joystick = this.add
-      .circle(90, h - 100, 52, 0x00f0ff, 0.06)
-      .setStrokeStyle(1, 0x00f0ff, 0.3)
+      .circle(90, h - 100, 52, this.palette.cyan, 0.06)
+      .setStrokeStyle(1, this.palette.cyan, 0.3)
       .setDepth(20);
     this.knob = this.add
-      .circle(90, h - 100, 22, 0x00f0ff, 0.16)
-      .setStrokeStyle(1, 0x00f0ff, 0.6)
+      .circle(90, h - 100, 22, this.palette.cyan, 0.16)
+      .setStrokeStyle(1, this.palette.cyan, 0.6)
       .setDepth(20);
     this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
       this.origin = { x: p.x, y: p.y };
@@ -153,21 +158,37 @@ export class Arena extends Phaser.Scene {
         : kind === 2
           ? 45 + this.state.wave * 5
           : 15 + this.state.wave * 3;
-    const sprite = this.add
-      .circle(
-        Phaser.Math.Clamp(p.x + Math.cos(angle) * radius, 20, this.scale.width - 20),
-        Phaser.Math.Clamp(p.y + Math.sin(angle) * radius, 20, this.scale.height - 20),
-        kind === 3 ? 38 : kind === 2 ? 18 : kind === 1 ? 10 : 13,
-        kind === 3 ? 0xf7c35f : kind === 2 ? 0xbd00ff : kind === 1 ? 0xff4f7e : 0x6530b9,
-        0.3,
-      )
-      .setStrokeStyle(2, kind === 3 ? 0xf7c35f : kind === 1 ? 0xff4f7e : 0xbd00ff);
+    const x = Phaser.Math.Clamp(p.x + Math.cos(angle) * radius, 20, this.scale.width - 20);
+    const y = Phaser.Math.Clamp(p.y + Math.sin(angle) * radius, 20, this.scale.height - 20);
+    const color =
+      kind === 3 ? this.palette.gold : kind === 1 ? this.palette.red : this.palette.violet;
+    const size = kind === 3 ? 38 : kind === 2 ? 18 : kind === 1 ? 10 : 13;
+    const hull = this.add.graphics();
+    hull.fillStyle(this.palette.armor);
+    hull.lineStyle(2, color);
+    const points = [
+      new Phaser.Geom.Point(0, -size),
+      new Phaser.Geom.Point(size, size * 0.35),
+      new Phaser.Geom.Point(size * 0.55, size),
+      new Phaser.Geom.Point(0, size * 0.5),
+      new Phaser.Geom.Point(-size * 0.55, size),
+      new Phaser.Geom.Point(-size, size * 0.35),
+    ];
+    hull.fillPoints(points, true);
+    hull.strokePoints(points, true);
+    hull.fillStyle(color);
+    hull.fillRect(-3, -4, 6, 9);
+    hull.lineStyle(1, color, 0.5);
+    hull.lineBetween(-size * 0.6, 0, size * 0.6, 0);
+    const glow = this.add.circle(0, 0, size + 6, color, 0.04).setStrokeStyle(1, color, 0.18);
+    const sprite = this.add.container(x, y, [glow, hull]);
+    sprite.setRotation(angle - Math.PI / 2);
     this.enemies.push({ sprite, hp, max: hp, kind, shot: 0 });
   }
   shoot(x: number, y: number, angle: number, hostile: boolean, damage: number) {
     const sprite = this.add
-      .circle(x, y, hostile ? 4 : 3, hostile ? 0xff4f7e : 0x00f0ff)
-      .setStrokeStyle(2, hostile ? 0xff4f7e : 0x00f0ff, 0.4);
+      .circle(x, y, hostile ? 4 : 3, hostile ? this.palette.red : this.palette.cyan)
+      .setStrokeStyle(2, hostile ? this.palette.red : this.palette.cyan, 0.4);
     const speed = hostile ? 160 : 560;
     this.shots.push({
       sprite,
@@ -182,7 +203,7 @@ export class Arena extends Phaser.Scene {
     const label = this.add.text(e.sprite.x, e.sprite.y - 20, `${Math.round(damage)}`, {
       fontFamily: "monospace",
       fontSize: "12px",
-      color: "#00ff88",
+      color: `#${this.palette.mint.toString(16).padStart(6, "0")}`,
     });
     this.tweens.add({
       targets: label,
@@ -195,7 +216,7 @@ export class Arena extends Phaser.Scene {
     const x = e.sprite.x,
       y = e.sprite.y;
     for (let i = 0; i < 8; i++) {
-      const dot = this.add.circle(x, y, 2, e.kind === 3 ? 0xf7c35f : 0xbd00ff);
+      const dot = this.add.circle(x, y, 2, e.kind === 3 ? this.palette.gold : this.palette.violet);
       this.tweens.add({
         targets: dot,
         x: x + Phaser.Math.Between(-35, 35),
@@ -208,7 +229,9 @@ export class Arena extends Phaser.Scene {
     e.sprite.destroy();
     this.state.kills++;
     this.state.coins += Math.ceil((e.kind === 3 ? 100 : 2) * (1 + this.upgrades.coins * 0.1));
-    this.gems.push(this.add.circle(x, y, 4, 0x00ff88).setStrokeStyle(2, 0x00ff88, 0.3));
+    this.gems.push(
+      this.add.circle(x, y, 4, this.palette.mint).setStrokeStyle(2, this.palette.mint, 0.3),
+    );
     this.synth(180, 0.12);
     if (e.kind === 3) {
       this.state.boss = 0;
@@ -218,6 +241,19 @@ export class Arena extends Phaser.Scene {
   }
   apply(id: string) {
     this.bonuses[id] = (this.bonuses[id] ?? 0) + 1;
+    if (id === "shield" && !this.shieldVisual)
+      this.shieldVisual = this.add
+        .circle(0, 0, 65, this.palette.cyan, 0.04)
+        .setStrokeStyle(2, this.palette.cyan, 0.25);
+    if (id === "orbital" && !this.droneVisual) {
+      const hull = this.add.graphics();
+      hull.fillStyle(this.palette.mint);
+      hull.fillTriangle(0, -8, -7, 6, 7, 6);
+      const glow = this.add
+        .circle(0, 0, 14, this.palette.mint, 0.07)
+        .setStrokeStyle(1, this.palette.mint, 0.3);
+      this.droneVisual = this.add.container(0, 0, [glow, hull]);
+    }
     this.state.hp = Math.min(maxHealth(this.upgrades.health), this.state.hp + 15);
     this.frozen = false;
   }
@@ -229,13 +265,27 @@ export class Arena extends Phaser.Scene {
     this.enemies = [];
     this.frozen = false;
   }
-  update(_time: number, delta: number) {
+  override update(_time: number, delta: number) {
     if (this.frozen || !this.pilot) return;
-    const dt = Math.min(delta / 1000, 0.05),
+    const dt = Math.min(delta / 1000, 0.1),
       p = this.pilot,
       s = this.state;
     s.seconds += dt;
     s.wave = waveAt(s.seconds);
+    this.shieldVisual?.setPosition(p.x, p.y);
+    this.droneVisual
+      ?.setPosition(p.x + Math.cos(s.seconds * 2) * 75, p.y + Math.sin(s.seconds * 2) * 75)
+      .setRotation(s.seconds * 2);
+    if (this.droneVisual && s.seconds - this.lastFire > 0.4) {
+      const dot = this.add.circle(
+        this.droneVisual.x,
+        this.droneVisual.y,
+        2,
+        this.palette.mint,
+        0.4,
+      );
+      this.tweens.add({ targets: dot, alpha: 0, duration: 250, onComplete: () => dot.destroy() });
+    }
     const x = this.move.x + (this.keys?.right.isDown ? 1 : 0) - (this.keys?.left.isDown ? 1 : 0),
       y = this.move.y + (this.keys?.down.isDown ? 1 : 0) - (this.keys?.up.isDown ? 1 : 0);
     p.x = Phaser.Math.Clamp(
@@ -300,7 +350,8 @@ export class Arena extends Phaser.Scene {
         e.sprite.y -= Math.sin(a) * 120 * dt;
         this.damageEnemy(e, 8 * dt);
       }
-      if ((this.bonuses["orbital"] ?? 0) > 0 && dist < 100) this.damageEnemy(e, 18 * dt);
+      if (e.sprite.active && (this.bonuses["orbital"] ?? 0) > 0 && dist < 100)
+        this.damageEnemy(e, 18 * dt);
       if (e.kind === 3) s.boss = Math.max(0, e.hp / e.max);
     }
     for (const shot of this.shots) {

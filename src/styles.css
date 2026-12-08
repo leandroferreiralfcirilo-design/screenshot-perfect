@@ -47,7 +47,7 @@
   --gold: oklch(0.82 0.14 83);
   --mint: oklch(0.86 0.23 154);
   --violet: oklch(0.64 0.28 305);
-  --arena-space: #060b10;
+  --arena-space: oklch(0.105 0.009 245);
   --shadow-neon: 0 0 24px color-mix(in oklab, var(--primary) 15%, transparent);
   --shadow-launch: 0 0 35px color-mix(in oklab, var(--primary) 24%, transparent);
 }
@@ -900,5 +900,30 @@ button {
   * {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .profile-button {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+  }
+  .topbar > .flex {
+    gap: 8px;
+  }
+  .brand-sub {
+    letter-spacing: 1px;
+  }
+  .topnav {
+    gap: 8px;
+  }
+  .hero-desc {
+    position: relative;
+    z-index: 1;
+  }
+  .hangar-art {
+    top: 155px;
+    height: 305px;
   }
 }
