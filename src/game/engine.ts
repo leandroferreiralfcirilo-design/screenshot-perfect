@@ -59,6 +59,12 @@ export class Arena extends Phaser.Scene {
   knob?: Phaser.GameObjects.Arc;
   bonuses: Record<string, number> = {};
   keys?: Phaser.Types.Input.Keyboard.CursorKeys;
+  keyW?: Phaser.Input.Keyboard.Key;
+  keyA?: Phaser.Input.Keyboard.Key;
+  keyS?: Phaser.Input.Keyboard.Key;
+  keyD?: Phaser.Input.Keyboard.Key;
+  keySpace?: Phaser.Input.Keyboard.Key;
+  keyShift?: Phaser.Input.Keyboard.Key;
   audio?: AudioContext;
   muted = false;
   palette = { cyan: 0, mint: 0, violet: 0, gold: 0, red: 0, grid: 0, armor: 0, star: 0 };
@@ -142,7 +148,12 @@ export class Arena extends Phaser.Scene {
     this.hitFlash = this.add.circle(0,0,42,0x8cecff,0.08).setStrokeStyle(3,0x8cecff,0.85).setVisible(false).setDepth(14);
     this.state.hp = maxHealth(this.upgrades.health);
     this.keys = this.input.keyboard?.createCursorKeys();
-    this.input.keyboard?.addKeys("W,A,S,D,SPACE,SHIFT,X");
+    this.keyW=this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.W);
+    this.keyA=this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.A);
+    this.keyS=this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.S);
+    this.keyD=this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.D);
+    this.keySpace=this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+    this.keyShift=this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
     this.joystick = this.add.circle(88,h-100,54,0x58dcff,0.06).setStrokeStyle(2,0x58dcff,0.35).setDepth(30);
     this.knob = this.add.circle(88,h-100,22,0x58dcff,0.16).setStrokeStyle(2,0x8beaff,0.8).setDepth(31);
     this.input.on("pointerdown",(p: Phaser.Input.Pointer) => {
@@ -165,6 +176,7 @@ export class Arena extends Phaser.Scene {
   }
   setMove(x:number,y:number) { this.move={x:Phaser.Math.Clamp(x,-1,1),y:Phaser.Math.Clamp(y,-1,1)}; }
   setFiring(active:boolean) { this.firing=active; }
+  setBoosting(active:boolean) { this.boosting=active; }
   activateMissile() {
     if (this.frozen || this.state.seconds-this.lastMissile < 4) return;
     const p=this.pilot; if(!p) return;
@@ -177,7 +189,7 @@ export class Arena extends Phaser.Scene {
   }
   activateBoost() {
     if (this.frozen || this.state.seconds-this.lastBoost < 3 || this.state.propellant < 18) return;
-    this.lastBoost=this.state.seconds; this.invulnerableUntil=this.state.seconds+0.72;
+    this.lastBoost=this.state.seconds; this.invulnerableUntil=this.state.seconds+0.72; this.boosting=true;
     this.state.propellant=Math.max(0,this.state.propellant-18);
     this.cameras.main.shake(130,0.0035);
     this.bridge.notice("TURBO // ESQUIVA","skill");
@@ -298,10 +310,9 @@ export class Arena extends Phaser.Scene {
     for(const star of this.stars){star.sprite.y+=star.speed*dt;if(star.sprite.y>this.scale.height+3){star.sprite.y=-3;star.sprite.x=Phaser.Math.Between(0,this.scale.width);}}
     for(const haze of this.nebulae){haze.sprite.x+=haze.speed*dt;if(haze.sprite.x>this.scale.width+270)haze.sprite.x=-270;}
     this.droneVisual?.setPosition(p.x+Math.cos(s.seconds*2)*75,p.y+Math.sin(s.seconds*2)*75).setRotation(s.seconds*2);
-    const keyboard=this.input.keyboard;
-    const x=Phaser.Math.Clamp(this.move.x+(this.keys?.right.isDown||keyboard?.keys[68].isDown?1:0)-(this.keys?.left.isDown||keyboard?.keys[65].isDown?1:0),-1,1);
-    const y=Phaser.Math.Clamp(this.move.y+(this.keys?.down.isDown||keyboard?.keys[83].isDown?1:0)-(this.keys?.up.isDown||keyboard?.keys[87].isDown?1:0),-1,1);
-    const boost=this.boosting||!!keyboard?.keys[16].isDown||s.seconds-this.lastBoost<0.45;
+    const x=Phaser.Math.Clamp(this.move.x+(this.keys?.right.isDown||this.keyD?.isDown?1:0)-(this.keys?.left.isDown||this.keyA?.isDown?1:0),-1,1);
+    const y=Phaser.Math.Clamp(this.move.y+(this.keys?.down.isDown||this.keyS?.isDown?1:0)-(this.keys?.up.isDown||this.keyW?.isDown?1:0),-1,1);
+    const boost=this.boosting||!!this.keyShift?.isDown;
     const speed=(boost?330:190)+this.upgrades.speed*14;
     p.x=Phaser.Math.Clamp(p.x+x*speed*dt,35,this.scale.width-35);
     p.y=Phaser.Math.Clamp(p.y+y*speed*dt,35,this.scale.height-35);
@@ -310,7 +321,7 @@ export class Arena extends Phaser.Scene {
     this.engineFlame?.setScale(1,boost?1.65:1+Math.hypot(x,y)*0.35);
     if(s.seconds-this.lastSpawn>Math.max(0.32,1.05-s.wave*0.055)){this.spawn(Phaser.Math.Between(0,Math.min(2,Math.floor(s.wave/2))));this.lastSpawn=s.seconds;}
     if(Math.floor(s.seconds/BOSS_INTERVAL)>this.lastBoss){this.lastBoss=Math.floor(s.seconds/BOSS_INTERVAL);this.spawn(3);}
-    if(this.firing||keyboard?.keys[32].isDown){
+    if(this.firing||this.keySpace?.isDown){
       if(s.seconds-this.lastFire>0.16/(1+this.upgrades.fire*0.1)){
         const angle=-Math.PI/2+p.rotation,spread=0.105;
         const critical=Math.random()<(this.bonuses.critical??0)*0.25;
