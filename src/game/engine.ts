@@ -338,7 +338,20 @@ export class Arena extends Phaser.Scene {
       s = this.state;
     s.seconds += dt;
     s.wave = waveAt(s.seconds);
-    this.shieldVisual?.setPosition(p.x, p.y);\n    this.hitFlash?.setPosition(p.x, p.y);\n    this.hitFlash?.setVisible(s.seconds - this.lastHit < 0.18);\n    for (const star of this.stars) {\n      star.sprite.y += star.speed * dt;\n      if (star.sprite.y > this.scale.height + 3) { star.sprite.y = -3; star.sprite.x = Phaser.Math.Between(0, this.scale.width); }\n    }\n    for (const haze of this.nebulae) {\n      haze.sprite.x += haze.speed * dt;\n      if (haze.sprite.x > this.scale.width + 240) haze.sprite.x = -240;\n    }
+    this.shieldVisual?.setPosition(p.x, p.y);
+    this.hitFlash?.setPosition(p.x, p.y);
+    this.hitFlash?.setVisible(s.seconds - this.lastHit < 0.18);
+    for (const star of this.stars) {
+      star.sprite.y += star.speed * dt;
+      if (star.sprite.y > this.scale.height + 3) {
+        star.sprite.y = -3;
+        star.sprite.x = Phaser.Math.Between(0, this.scale.width);
+      }
+    }
+    for (const haze of this.nebulae) {
+      haze.sprite.x += haze.speed * dt;
+      if (haze.sprite.x > this.scale.width + 240) haze.sprite.x = -240;
+    }
     this.droneVisual
       ?.setPosition(p.x + Math.cos(s.seconds * 2) * 75, p.y + Math.sin(s.seconds * 2) * 75)
       .setRotation(s.seconds * 2);
@@ -364,6 +377,9 @@ export class Arena extends Phaser.Scene {
       20,
       this.scale.height - 20,
     );
+    s.propellant = Phaser.Math.Clamp(s.propellant + (Math.hypot(x, y) > 0.12 ? -24 : 18) * dt, 0, 100);
+    this.engineFlame?.setScale(0.8 + Math.min(1.5, Math.hypot(x, y) * 0.65), 1.1 + Math.min(1.8, Math.hypot(x, y)));
+    this.pilot.setRotation(x * 0.12);
     if (s.seconds - this.lastSpawn > Math.max(0.25, 1.1 - s.wave * 0.07)) {
       this.spawn(Phaser.Math.Between(0, Math.min(2, Math.floor(s.wave / 2))));
       this.lastSpawn = s.seconds;
@@ -409,7 +425,8 @@ export class Arena extends Phaser.Scene {
       if (dist < 27 + (e.kind === 3 ? 30 : 0) && s.seconds - this.lastHit > 1) {
         s.hp -= e.kind === 3 ? 25 : 12;
         this.lastHit = s.seconds;
-        this.cameras.main.shake(160, 0.007);\n        this.tweens.add({ targets: this.hitFlash, alpha: 0.9, scale: 1.25, duration: 80, yoyo: true });
+        this.cameras.main.shake(160, 0.007);
+        this.tweens.add({ targets: this.hitFlash, alpha: 0.9, scale: 1.25, duration: 80, yoyo: true });
       }
       if ((this.bonuses["shield"] ?? 0) > 0 && dist < 65) {
         e.sprite.x -= Math.cos(a) * 120 * dt;
