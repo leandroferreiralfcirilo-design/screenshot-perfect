@@ -6,6 +6,7 @@ const PROFILE_KEY = "cyber-survivor:profile:v1";
 
 type LocalProfile = { name: string; avatar: string };
 type JsonRecord = Record<string, unknown>;
+const upgradeKeys: (keyof Progress["upgrades"])[] = ["health", "fire", "speed", "coins"];
 
 function isRecord(value: unknown): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -19,7 +20,7 @@ function readProgress(): Progress {
     if (!isRecord(parsed)) return { ...blankProgress, upgrades: { ...blankProgress.upgrades } };
     const storedUpgrades = isRecord(parsed.upgrades) ? parsed.upgrades : {};
     const upgrades = { ...blankProgress.upgrades };
-    for (const key of ["health", "fire", "speed", "coins"] as const) {
+    for (const key of upgradeKeys) {
       const value = storedUpgrades[key];
       if (typeof value === "number" && Number.isFinite(value) && value >= 0) upgrades[key] = value;
     }
