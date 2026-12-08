@@ -128,7 +128,9 @@ export function Battle({
         </Button>
       </header>
       <progress className="xp-meter" value={stats.xp} max={1} />
-      {stats.seconds > 0 && stats.seconds % 180 < 3 && stats.boss === 0 && (\n        <div className="boss-warning">ALERTA // ASSINATURA DE NAVE-MÃE DETECTADA</div>\n      )}\n      {stats.boss > 0 && (
+      {stats.seconds > 0 && stats.seconds % 180 < 3 && stats.boss === 0 && (
+        <div className="boss-warning">ALERTA // ASSINATURA DE NAVE-MÃE DETECTADA</div>
+      )}\n      {stats.boss > 0 && (
         <div className="boss-meter">
           DESTRUIDOR DO VAZIO
           <progress value={stats.boss} max={1} />
