@@ -1,56 +1,80 @@
 import { useCallback, useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { blankProgress, loadProgress, saveProgress, type Progress } from "./data";
-export function usePilot() {
-  const [userId, setUserId] = useState(""),
-    [name, setName] = useState("Piloto visitante"),
-    [avatar, setAvatar] = useState(""),
-    [progress, setProgress] = useState<Progress>({ ...blankProgress }),
-    [error, setError] = useState("");
-  const refresh = useCallback(async () => {
-    const { data } = await supabase.auth.getUser();
-    const user = data.user;
-    if (!user) {
-      setUserId("");
-      setName("Piloto visitante");
-      setAvatar("");
-      setProgress({ ...blankProgress, upgrades: { ...blankProgress.upgrades } });
-      return;
+import { blankProgress, type Progress } from "./data";
+
+const STORAGE_KEY = "cyber-survivor:pilot:v1";
+const PROFILE_KEY = "cyber-survivor:profile:v1";
+
+type LocalProfile = { name: string; avatar: string };
+
+function readProgress(): Progress {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { ...blankProgress, upgrades: { ...blankProgress.upgrades } };
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return { ...blankProgress, upgrades: { ...blankProgress.upgrades } };
+    const value = parsed as Partial<Progress>;
+    return {
+      ...blankProgress,
+      ...value,
+      upgrades: { ...blankProgress.upgrades, ...(value.upgrades ?? {}) },
+      history: Array.isArray(value.history) ? value.history.slice(0, 20) : [],
+    };
+  } catch {
+    return { ...blankProgress, upgrades: { ...blankProgress.upgrades } };
+  }
+}
+
+function readProfile(): LocalProfile {
+  try {
+    const raw = window.localStorage.getItem(PROFILE_KEY);
+    if (!raw) return { name: "Piloto visitante", avatar: "" };
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === "object") {
+      const value = parsed as Partial<LocalProfile>;
+      return {
+        name: typeof value.name === "string" ? value.name : "Piloto visitante",
+        avatar: typeof value.avatar === "string" ? value.avatar : "",
+      };
     }
-    setUserId(user.id);
+  } catch {
+    // A damaged profile must never prevent the game from starting.
+  }
+  return { name: "Piloto visitante", avatar: "" };
+}
+
+export function usePilot() {
+  const [progress, setProgress] = useState<Progress>({ ...blankProgress, upgrades: { ...blankProgress.upgrades } });
+  const [name, setName] = useState("Piloto visitante");
+  const [avatar, setAvatar] = useState("");
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    setProgress(readProgress());
+    const profile = readProfile();
+    setName(profile.name);
+    setAvatar(profile.avatar);
+    setReady(true);
+  }, []);
+
+  const persist = useCallback(async (next: Progress) => {
     try {
-      setProgress(await loadProgress(user.id));
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("display_name,avatar_url")
-        .eq("id", user.id)
-        .maybeSingle();
-      setName(profile?.display_name ?? "Piloto");
-      setAvatar(profile?.avatar_url ?? "");
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      setProgress(next);
     } catch {
-      setError("Não foi possível carregar seu progresso.");
+      throw new Error("Não foi possível salvar o progresso neste navegador.");
     }
   }, []);
-  useEffect(() => {
-    refresh().catch(() => setError("Não foi possível conectar."));
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED")
-        refresh().catch(() => setError("Não foi possível conectar."));
-    });
-    return () => data.subscription.unsubscribe();
-  }, [refresh]);
-  const persist = async (next: Progress) => {
-    if (userId) await saveProgress(userId, next);
-    setProgress(next);
-  };
-  const profile = async (displayName: string, avatarUrl: string) => {
-    if (!userId) return;
-    const { error: e } = await supabase
-      .from("profiles")
-      .upsert({ id: userId, display_name: displayName, avatar_url: avatarUrl });
-    if (e) throw e;
-    setName(displayName);
-    setAvatar(avatarUrl);
-  };
-  return { userId, name, avatar, progress, persist, profile, error };
+
+  const profile = useCallback(async (displayName: string, avatarUrl: string) => {
+    const next = { name: displayName, avatar: avatarUrl };
+    try {
+      window.localStorage.setItem(PROFILE_KEY, JSON.stringify(next));
+      setName(displayName);
+      setAvatar(avatarUrl);
+    } catch {
+      throw new Error("Não foi possível salvar o perfil neste navegador.");
+    }
+  }, []);
+
+  return { userId: "", name, avatar, progress, persist, profile, error: ready ? "" : "" };
 }
