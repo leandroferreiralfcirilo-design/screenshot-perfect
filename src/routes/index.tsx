@@ -20,17 +20,14 @@ import {
   ChevronRight,
   Shield,
   X,
-  LogOut,
   Orbit,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import hangar from "@/assets/cyber-hangar.asset.json";
 import { usePilot } from "@/game/use-pilot";
-import { AuthDialog } from "@/game/AuthDialog";
 import { Battle } from "@/game/Battle";
 import { getProducts, safeHttps, type Product } from "@/game/data";
 import { formatTime, maxHealth, upgradeCost, type Upgrades, type RunStats } from "@/game/rules";
-import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
@@ -98,7 +95,6 @@ function isInstallEvent(e: Event): e is InstallEvent {
 function Index() {
   const pilot = usePilot();
   const [tab, setTab] = useState("arena"),
-    [auth, setAuth] = useState(false),
     [modal, setModal] = useState(""),
     [playing, setPlaying] = useState(false),
     [muted, setMuted] = useState(false),
@@ -121,10 +117,6 @@ function Index() {
     return () => window.removeEventListener("beforeinstallprompt", listener);
   }, []);
   async function buy(key: keyof Upgrades) {
-    if (!pilot.userId) {
-      setAuth(true);
-      return;
-    }
     const level = pilot.progress.upgrades[key],
       cost = upgradeCost(level);
     if (pilot.progress.coins < cost) {
@@ -204,12 +196,9 @@ function Index() {
             className="profile-button"
             aria-label="Perfil do piloto"
             onClick={() => {
-              if (!pilot.userId) setAuth(true);
-              else {
-                setDisplayName(pilot.name);
-                setAvatarUrl(pilot.avatar);
-                setModal("profile");
-              }
+              setDisplayName(pilot.name);
+              setAvatarUrl(pilot.avatar);
+              setModal("profile");
             }}
           >
             {pilot.avatar ? <img src={pilot.avatar} alt="" /> : <User />}
@@ -402,7 +391,7 @@ function Index() {
           </div>
         )}
         <footer className="footer">
-          <span>© CYBER SURVIVOR · {pilot.userId ? pilot.name : "PILOTO VISITANTE"}</span>
+          <span>© CYBER SURVIVOR · {pilot.name}</span>
           <div className="flex gap-4">
             <Link to="/admin">Administração</Link>
             <Button variant="ghost" className="h-auto p-0 text-xs" onClick={installGame}>
@@ -420,7 +409,6 @@ function Index() {
           finish={finish}
         />
       )}{" "}
-      {auth && <AuthDialog close={() => setAuth(false)} />}{" "}
       {modal && (
         <div className="modal-shade">
           <section
@@ -504,16 +492,6 @@ function Index() {
                 <p className="profile-note">
                   Vida máxima: {maxHealth(pilot.progress.upgrades.health)}
                 </p>
-                <Button
-                  variant="ghost"
-                  onClick={async () => {
-                    await supabase.auth.signOut();
-                    setModal("");
-                  }}
-                >
-                  <LogOut />
-                  Sair da conta
-                </Button>
               </>
             )}
           </section>
