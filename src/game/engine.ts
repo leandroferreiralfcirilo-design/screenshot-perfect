@@ -118,6 +118,35 @@ export class Arena extends Phaser.Scene {
     }
     g.fillStyle(trim, 0.28); g.fillEllipse(128, 280, 58, 30);
     g.fillStyle(0x8df4ff, 0.92); g.fillEllipse(128, 282, 26, 18);
+    if (faction === 1) {
+      polygon(g, [[108,126],[67,171],[83,205],[112,179]], 0x9aa9b7);
+      polygon(g, [[148,126],[189,171],[173,205],[144,179]], 0x9aa9b7);
+      g.fillStyle(trim,0.9); g.fillCircle(77,184,7); g.fillCircle(179,184,7);
+    } else if (faction === 2) {
+      // Heavy cruiser: reinforced side armor and paired rotating turret housings.
+      polygon(g, [[128,70],[165,105],[248,145],[237,218],[174,201],[151,268],[105,268],[82,201],[19,218],[8,145],[91,105]], 0x394b61);
+      outline(g, [[128,70],[165,105],[248,145],[237,218],[174,201],[151,268],[105,268],[82,201],[19,218],[8,145],[91,105]], trim, 4);
+      for (const side of [-1,1]) {
+        g.fillStyle(0x1a293b,1);g.fillRoundedRect(128+side*82-12,132,24,54,7);
+        g.fillStyle(trim,0.95);g.fillRoundedRect(128+side*82-4,112,8,55,3);
+        g.fillStyle(0xb6c7d4,0.9);g.fillCircle(128+side*82,137,9);
+      }
+      g.lineStyle(3,0xe1edf4,0.55);g.lineBetween(32,156,92,176);g.lineBetween(224,156,164,176);
+    } else if (faction === 3) {
+      // Capital dreadnought: broad armored carrier wings, command bridge and heavy batteries.
+      polygon(g, [[128,3],[163,70],[252,108],[247,228],[178,207],[158,293],[98,293],[78,207],[9,228],[4,108],[93,70]], 0x303c52);
+      outline(g, [[128,3],[163,70],[252,108],[247,228],[178,207],[158,293],[98,293],[78,207],[9,228],[4,108],[93,70]], trim, 5);
+      polygon(g, [[128,26],[151,87],[143,247],[113,247],[105,87]], 0xb3c0cd);
+      g.fillStyle(0x101a2a,1);g.fillRoundedRect(103,70,50,58,12);
+      g.fillStyle(0x9feeff,0.95);g.fillEllipse(128,91,33,22);
+      for (const side of [-1,1]) {
+        g.fillStyle(0x17283a,1);g.fillRoundedRect(128+side*91-10,119,20,86,7);
+        g.fillStyle(trim,0.95);g.fillRoundedRect(128+side*91-4,102,8,72,3);
+        g.fillStyle(0xd5e3ec,0.85);g.fillCircle(128+side*91,121,10);
+        g.fillStyle(0x111e30,1);g.fillRoundedRect(128+side*58-13,198,26,50,6);
+      }
+      g.lineStyle(3,0xe3edf4,0.48);g.lineBetween(23,141,92,160);g.lineBetween(233,141,164,160);
+    }
     g.generateTexture(key, 256, 320);
     g.destroy();
   }
@@ -265,8 +294,8 @@ export class Arena extends Phaser.Scene {
       this.tweens.add({targets:shard,x:x+Math.cos(a)*d,y:y+Math.sin(a)*d,angle:Phaser.Math.Between(-360,360),
         alpha:0,scale:0.1,duration:Phaser.Math.Between(260,720),onComplete:()=>shard.destroy()});
     }
-    for(let i=0;i<8;i++){
-      const spark=this.add.circle(x,y,Phaser.Math.FloatBetween(1,3),0xffffff,1).setBlendMode(Phaser.BlendModes.ADD);
+    for(let i=0;i<(large?22:9);i++){
+      const spark=this.add.circle(x,y,Phaser.Math.FloatBetween(large?2:1,large?7:3),i%2===0?0xff8b3d:0xffffff,1).setBlendMode(Phaser.BlendModes.ADD);
       const a=Phaser.Math.FloatBetween(0,Math.PI*2),d=Phaser.Math.Between(24,large?110:54);
       this.tweens.add({targets:spark,x:x+Math.cos(a)*d,y:y+Math.sin(a)*d,alpha:0,scale:0.1,duration:300,onComplete:()=>spark.destroy()});
     }
