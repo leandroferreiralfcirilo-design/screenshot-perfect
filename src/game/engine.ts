@@ -27,16 +27,6 @@ type Projectile = {
 };
 type Star = { sprite: Phaser.GameObjects.Arc; speed: number };
 
-const point = (x: number, y: number) => new Phaser.Geom.Point(x, y);
-const polygon = (g: Phaser.GameObjects.Graphics, pts: number[][], color: number, alpha = 1) => {
-  g.fillStyle(color, alpha);
-  g.fillPoints(pts.map(([x, y]) => point(x, y)), true);
-};
-const outline = (g: Phaser.GameObjects.Graphics, pts: number[][], color: number, width = 2) => {
-  g.lineStyle(width, color, 0.95);
-  g.strokePoints(pts.map(([x, y]) => point(x, y)), true);
-};
-
 export class Arena extends Phaser.Scene {
   bridge: GameBridge;
   upgrades: Upgrades;
@@ -169,10 +159,20 @@ export class Arena extends Phaser.Scene {
     g.destroy();
   }
 
+  preload() {
+    this.load.svg("player-ship", "/assets/ships/player.svg");
+    this.load.svg("enemy-light", "/assets/ships/enemy_light.svg");
+    this.load.svg("enemy-interceptor", "/assets/ships/enemy_interceptor.svg");
+    this.load.svg("enemy-cruiser", "/assets/ships/enemy_cruiser.svg");
+    this.load.svg("enemy-boss", "/assets/ships/boss.svg");
+    this.load.svg("space-background", "/assets/ships/space_bg.svg", { width: 1920, height: 1080 });
+  }
+
   create() {
     this.palette = arenaPalette();
     const w = this.scale.width, h = this.scale.height;
     this.cameras.main.setBackgroundColor("#020711");
+    this.add.tileSprite(w / 2, h / 2, w, h, "space-background").setDepth(-10);
     for (let i = 0; i < 7; i++) {
       const haze = this.add.circle(Phaser.Math.Between(0,w), Phaser.Math.Between(0,h), Phaser.Math.Between(130,260),
         i % 2 ? this.palette.cyan : this.palette.violet, 0.045).setBlendMode(Phaser.BlendModes.ADD).setDepth(-8);
@@ -190,8 +190,7 @@ export class Arena extends Phaser.Scene {
         0x465568, Phaser.Math.FloatBetween(0.35,0.72)).setStrokeStyle(1,0x8a9aaa,0.38).setDepth(-1);
       this.asteroids.push({ sprite: rock, speed: Phaser.Math.Between(34,82) });
     }
-    this.makeShipTexture("player-fighter-hd", 0);
-    const hull = this.add.image(0, 0, "player-fighter-hd").setScale(0.39);
+    const hull = this.add.image(0, 0, "player-ship").setScale(0.39);
     const portLamp = this.add.circle(-38, -5, 3.5, 0xff394f, 0.95).setBlendMode(Phaser.BlendModes.ADD);
     const starboardLamp = this.add.circle(38, -5, 3.5, 0x58ffae, 0.95).setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({ targets: portLamp, alpha: 0.22, yoyo: true, repeat: -1, duration: 520 });
@@ -277,8 +276,7 @@ export class Arena extends Phaser.Scene {
     const x=Phaser.Math.Clamp(p.x+Math.cos(angle)*radius,35,this.scale.width-35);
     const y=Phaser.Math.Clamp(p.y+Math.sin(angle)*radius,35,this.scale.height-35);
     const faction=kind===3?3:kind===2?2:kind===1?1:0;
-    const key=kind===3?"enemy-dreadnought-hd":kind===2?"enemy-cruiser-hd":kind===1?"enemy-interceptor-hd":"enemy-fighter-hd";
-    this.makeShipTexture(key,faction);
+    const key=kind===3?"enemy-boss":kind===2?"enemy-cruiser":kind===1?"enemy-interceptor":"enemy-light";
     const scale=kind===3?0.88:kind===2?0.53:kind===1?0.31:0.25;
     const image=this.add.image(0,0,key).setScale(scale).setRotation(Math.PI);
     const aura=this.add.circle(0,0,kind===3?112:kind===2?72:42,kind===3?0xffbd59:0xff526d,0.045)
@@ -433,6 +431,8 @@ export class Arena extends Phaser.Scene {
     if (s.seconds - this.lastHit >= 3) s.shield = Math.min(50, s.shield + 12 * dt);
     this.shieldVisual?.setPosition(p.x,p.y);this.hitFlash?.setPosition(p.x,p.y);
     this.hitFlash?.setVisible(s.seconds-this.lastHit<0.18);
+    const background = this.children.list.find((child) => child instanceof Phaser.GameObjects.TileSprite) as Phaser.GameObjects.TileSprite | undefined;
+    if (background) background.tilePositionY += 7 * dt;
     for(const star of this.stars){star.sprite.y+=star.speed*dt;if(star.sprite.y>this.scale.height+3){star.sprite.y=-3;star.sprite.x=Phaser.Math.Between(0,this.scale.width);}}
     for(const rock of this.asteroids){rock.sprite.y+=rock.speed*dt;if(rock.sprite.y>this.scale.height+12){rock.sprite.y=-12;rock.sprite.x=Phaser.Math.Between(0,this.scale.width);}}
     for(const haze of this.nebulae){haze.sprite.x+=haze.speed*dt;if(haze.sprite.x>this.scale.width+270)haze.sprite.x=-270;}
