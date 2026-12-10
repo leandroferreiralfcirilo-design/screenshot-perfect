@@ -30,6 +30,7 @@ export type RunStats = {
   kills: number;
   level: number;
   hp: number;
+  shield: number;
   xp: number;
   boss: number;
   propellant: number;
@@ -41,6 +42,7 @@ export const emptyStats: RunStats = {
   kills: 0,
   level: 1,
   hp: 100,
+  shield: 50,
   xp: 0,
   boss: 0,
   propellant: 100,
