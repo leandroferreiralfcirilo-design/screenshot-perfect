@@ -16,6 +16,11 @@ type Enemy = {
   kind: number;
   shot: number;
   bar: Phaser.GameObjects.Graphics;
+  mode: "approach" | "attack" | "escape" | "artillery";
+  phaseTime: number;
+  formationOffset: number;
+  direction: number;
+  turret?: Phaser.GameObjects.Container;
 };
 type Projectile = {
   sprite: Phaser.GameObjects.Container;
@@ -61,6 +66,8 @@ export class Arena extends Phaser.Scene {
   shieldVisual?: Phaser.GameObjects.Arc;
   droneVisual?: Phaser.GameObjects.Container;
   stars: Star[] = [];
+  background?: Phaser.GameObjects.TileSprite;
+  thrusterClock = 0;
   asteroids: { sprite: Phaser.GameObjects.Arc; speed: number }[] = [];
   nebulae: { sprite: Phaser.GameObjects.Arc; speed: number }[] = [];
   engineFlame?: Phaser.GameObjects.Ellipse;
@@ -93,7 +100,7 @@ export class Arena extends Phaser.Scene {
     this.palette = arenaPalette();
     const w = this.scale.width, h = this.scale.height;
     this.cameras.main.setBackgroundColor("#020711");
-    this.add.tileSprite(w / 2, h / 2, w, h, "space-background").setDepth(-10);
+    this.background = this.add.tileSprite(w / 2, h / 2, w, h, "space-background").setDepth(-10);
     for (let i = 0; i < 7; i++) {
       const haze = this.add.circle(Phaser.Math.Between(0,w), Phaser.Math.Between(0,h), Phaser.Math.Between(130,260),
         i % 2 ? this.palette.cyan : this.palette.violet, 0.045).setBlendMode(Phaser.BlendModes.ADD).setDepth(-8);
@@ -190,22 +197,40 @@ export class Arena extends Phaser.Scene {
     } catch { this.muted=true; }
   }
 
-  spawn(kind:number) {
+  spawn(kind:number, x?:number, formationOffset=0, y?:number) {
     const p=this.pilot;if(!p)return;
-    const angle=Phaser.Math.FloatBetween(0,Math.PI*2),radius=Math.max(this.scale.width,this.scale.height)*0.58;
     const hp=kind===3?520+this.state.wave*55:kind===2?130+this.state.wave*14:kind===1?48+this.state.wave*7:24+this.state.wave*4;
-    const x=Phaser.Math.Clamp(p.x+Math.cos(angle)*radius,35,this.scale.width-35);
-    const y=Phaser.Math.Clamp(p.y+Math.sin(angle)*radius,35,this.scale.height-35);
+    const spawnX=x??Phaser.Math.Between(55,this.scale.width-55);
+    const spawnY=y??(kind>=2?-115:-58);
     const key=kind===3?"enemy-boss":kind===2?"enemy-cruiser":kind===1?"enemy-interceptor":"enemy-light";
     const scale=kind===3?0.88:kind===2?0.53:kind===1?0.31:0.25;
     const image=this.add.image(0,0,key).setScale(scale).setRotation(Math.PI);
     const aura=this.add.circle(0,0,kind===3?112:kind===2?72:42,kind===3?0xffbd59:0xff526d,0.045)
       .setStrokeStyle(kind===3?3:1.5,kind===3?0xffbd59:0xff526d,0.45).setBlendMode(Phaser.BlendModes.ADD);
-    const sprite=this.add.container(x,y,[aura,image]).setDepth(7);
+    const sprite=this.add.container(spawnX,spawnY,[aura,image]).setDepth(7);
     const bar=this.add.graphics(); sprite.add(bar);
-    const enemy={sprite,hp,max:hp,kind,shot:0,bar};
+    let turret:Phaser.GameObjects.Container|undefined;
+    if(kind>=2){
+      const mount=this.add.circle(0,-30,kind===3?15:10,0x182638,1).setStrokeStyle(2,0xb7d1e2,0.8);
+      const barrel=this.add.rectangle(0,-45,kind===3?9:7,kind===3?36:28,0xa9c0d2,1).setStrokeStyle(1,0x24384c);
+      turret=this.add.container(0,0,[mount,barrel]);sprite.add(turret);
+    }
+    const enemy:Enemy={sprite,hp,max:hp,kind,shot:0,bar,mode:kind>=2?"artillery":"approach",
+      phaseTime:0,formationOffset,direction:formationOffset>=0?1:-1,turret};
     this.drawEnemyBar(enemy);
     this.enemies.push(enemy);
+    return enemy;
+  }
+  private spawnSquad(kind:number) {
+    const count=this.state.wave>=5?5:3;
+    const center=Phaser.Math.Between(95,Math.max(96,this.scale.width-95));
+    const vFormation=Math.random()>0.35;
+    for(let i=0;i<count;i++){
+      const slot=i-(count-1)/2;
+      const offset=slot*52;
+      const y=-48+(vFormation?Math.abs(slot)*25:0);
+      this.spawn(kind,Phaser.Math.Clamp(center+offset,45,this.scale.width-45),offset,y);
+    }
   }
   private drawEnemyBar(e:Enemy) {
     e.bar.clear();
@@ -351,29 +376,54 @@ export class Arena extends Phaser.Scene {
     if (s.seconds - this.lastHit >= 3) s.shield = Math.min(50, s.shield + 12 * dt);
     this.shieldVisual?.setPosition(p.x,p.y);this.hitFlash?.setPosition(p.x,p.y);
     this.hitFlash?.setVisible(s.seconds-this.lastHit<0.18);
-    const background = this.children.list.find((child) => child instanceof Phaser.GameObjects.TileSprite) as Phaser.GameObjects.TileSprite | undefined;
-    if (background) background.tilePositionY += 7 * dt;
+    if(this.background){
+      this.background.tilePositionY += 5.5*dt;
+      this.background.tilePositionX += Math.sin(s.seconds*0.08)*0.35*dt;
+    }
     for(const star of this.stars){star.sprite.y+=star.speed*dt;if(star.sprite.y>this.scale.height+3){star.sprite.y=-3;star.sprite.x=Phaser.Math.Between(0,this.scale.width);}}
     for(const rock of this.asteroids){rock.sprite.y+=rock.speed*dt;if(rock.sprite.y>this.scale.height+12){rock.sprite.y=-12;rock.sprite.x=Phaser.Math.Between(0,this.scale.width);}}
     for(const haze of this.nebulae){haze.sprite.x+=haze.speed*dt;if(haze.sprite.x>this.scale.width+270)haze.sprite.x=-270;}
     this.droneVisual?.setPosition(p.x+Math.cos(s.seconds*2)*75,p.y+Math.sin(s.seconds*2)*75).setRotation(s.seconds*2);
-    const x=Phaser.Math.Clamp(this.move.x+(this.keys?.right.isDown||this.keyD?.isDown?1:0)-(this.keys?.left.isDown||this.keyA?.isDown?1:0),-1,1);
-    const y=Phaser.Math.Clamp(this.move.y+(this.keys?.down.isDown||this.keyS?.isDown?1:0)-(this.keys?.up.isDown||this.keyW?.isDown?1:0),-1,1);
+    const inputX=Phaser.Math.Clamp(this.move.x+(this.keys?.right.isDown||this.keyD?.isDown?1:0)-(this.keys?.left.isDown||this.keyA?.isDown?1:0),-1,1);
+    const inputY=Phaser.Math.Clamp(this.move.y+(this.keys?.down.isDown||this.keyS?.isDown?1:0)-(this.keys?.up.isDown||this.keyW?.isDown?1:0),-1,1);
+    const inputLength=Math.hypot(inputX,inputY);
+    const nx=inputLength>1?inputX/inputLength:inputX,ny=inputLength>1?inputY/inputLength:inputY;
     const boost=this.boosting||!!this.keyShift?.isDown;
-    const speed=(boost?330:190)+this.upgrades.speed*14;
-    const targetX = x * speed;
-    const targetY = y * speed;
-    const response = 1 - Math.exp(-7.5 * dt);
-    this.velocity.x += (targetX - this.velocity.x) * response;
-    this.velocity.y += (targetY - this.velocity.y) * response;
+    const maxSpeed=(boost?330:230)+this.upgrades.speed*12;
+    const acceleration=boost?560:390;
+    this.velocity.x+=nx*acceleration*dt;
+    this.velocity.y+=ny*acceleration*dt;
+    const damping=Math.exp(-(inputLength>0.08?0.72:2.05)*dt);
+    this.velocity.x*=damping;this.velocity.y*=damping;
+    const velocityLength=Math.hypot(this.velocity.x,this.velocity.y);
+    if(velocityLength>maxSpeed){this.velocity.x=this.velocity.x/velocityLength*maxSpeed;this.velocity.y=this.velocity.y/velocityLength*maxSpeed;}
     p.x=Phaser.Math.Clamp(p.x+this.velocity.x*dt,35,this.scale.width-35);
     p.y=Phaser.Math.Clamp(p.y+this.velocity.y*dt,35,this.scale.height-35);
-    const targetRoll = Phaser.Math.Clamp(-this.velocity.x / Math.max(speed, 1) * 0.42, -0.48, 0.48);
-    p.rotation = Phaser.Math.Linear(p.rotation, targetRoll, Math.min(1, dt * 8));
-    s.propellant=Phaser.Math.Clamp(s.propellant+(Math.hypot(x,y)>0.12?-20:15)*dt,0,100);
-    this.engineFlame?.setScale(1,boost?1.65:1+Math.hypot(x,y)*0.35);
-    if(s.seconds-this.lastSpawn>Math.max(0.32,1.05-s.wave*0.055)){this.spawn(Phaser.Math.Between(0,Math.min(2,Math.floor(s.wave/2))));this.lastSpawn=s.seconds;}
-    if(Math.floor(s.seconds/BOSS_INTERVAL)>this.lastBoss){this.lastBoss=Math.floor(s.seconds/BOSS_INTERVAL);this.spawn(3);}
+    if((p.x<=35&&this.velocity.x<0)||(p.x>=this.scale.width-35&&this.velocity.x>0))this.velocity.x=0;
+    if((p.y<=35&&this.velocity.y<0)||(p.y>=this.scale.height-35&&this.velocity.y>0))this.velocity.y=0;
+    const targetRoll=Phaser.Math.Clamp(-this.velocity.x/Math.max(maxSpeed,1)*0.62,-0.58,0.58);
+    p.rotation=Phaser.Math.Linear(p.rotation,targetRoll,1-Math.exp(-5.8*dt));
+    const thrust=Phaser.Math.Clamp(Math.hypot(nx,ny)*0.48+velocityLength/maxSpeed*0.42+(boost?0.55:0),0,1.5);
+    s.propellant=Phaser.Math.Clamp(s.propellant+(inputLength>0.12?-20:15)*dt,0,100);
+    this.engineFlame?.setScale(1,0.72+thrust*0.82).setAlpha(0.72+Math.min(thrust,1)*0.28);
+    this.thrusterClock+=dt;
+    while(this.thrusterClock>0.035&&thrust>0.18){
+      this.thrusterClock-=0.035;
+      const particle=this.add.circle(p.x+Phaser.Math.FloatBetween(-7,7),p.y+43,Phaser.Math.FloatBetween(2,5),
+        boost?0x8ceeff:0x39bfff,0.72).setBlendMode(Phaser.BlendModes.ADD).setDepth(13);
+      this.tweens.add({targets:particle,x:particle.x+Phaser.Math.FloatBetween(-15,15),
+        y:particle.y+Phaser.Math.Between(38,82),scale:0.15,alpha:0,duration:Phaser.Math.Between(260,480),
+        onComplete:()=>particle.destroy()});
+    }
+    if(this.thrusterClock>0.2)this.thrusterClock=0;
+    if(s.seconds-this.lastSpawn>Math.max(2.4,3.9-s.wave*0.12)){
+      const kind=Phaser.Math.Between(0,Math.min(2,Math.floor(s.wave/2)));
+      if(kind>=2)this.spawn(kind);else this.spawnSquad(kind);
+      this.lastSpawn=s.seconds;
+    }
+    if(Math.floor(s.seconds/BOSS_INTERVAL)>this.lastBoss){
+      this.lastBoss=Math.floor(s.seconds/BOSS_INTERVAL);this.spawn(3,this.scale.width/2,0,-125);
+    }
     if(this.firing||this.keySpace?.isDown){
       if(s.seconds-this.lastFire>0.16/(1+this.upgrades.fire*0.1)){
         const angle=-Math.PI/2+p.rotation,spread=0.105;
@@ -387,22 +437,57 @@ export class Arena extends Phaser.Scene {
     for(const e of this.enemies){
       if(!e.sprite.active)continue;
       const dist=Phaser.Math.Distance.Between(p.x,p.y,e.sprite.x,e.sprite.y);
-      const a=Phaser.Math.Angle.Between(e.sprite.x,e.sprite.y,p.x,p.y);
-      const speed=e.kind===0?112:e.kind===1?88:e.kind===2?37:26;
-      e.sprite.x+=Math.cos(a)*speed*dt;e.sprite.y+=Math.sin(a)*speed*dt;
-      e.sprite.rotation=Phaser.Math.Angle.RotateTo(e.sprite.rotation,a+Math.PI,dt*1.8);
-      if((e.kind>=2)&&s.seconds-e.shot>(e.kind===3?1.1:1.8)){
-        const count=e.kind===3?10:3;
-        for(let i=0;i<count;i++)this.shoot(e.sprite.x,e.sprite.y,a+(i-(count-1)/2)*(e.kind===3?0.19:0.16),true, e.kind===3?13:9);
-        e.shot=s.seconds;
+      if(e.kind<2){
+        if(e.mode==="approach"){
+          const targetX=Phaser.Math.Clamp(p.x+e.formationOffset*0.72,55,this.scale.width-55);
+          e.sprite.x+=(targetX-e.sprite.x)*Math.min(1,dt*0.42);
+          e.sprite.y+=105*dt;
+          const travel=Phaser.Math.Angle.Between(0,0,targetX-e.sprite.x,105);
+          e.sprite.rotation=Phaser.Math.Linear(e.sprite.rotation,travel+Math.PI/2,dt*2);
+          if(e.sprite.y>this.scale.height*0.31){
+            e.mode="attack";e.phaseTime=0;
+            const aim=Phaser.Math.Angle.Between(e.sprite.x,e.sprite.y,p.x,p.y);
+            for(let i=-1;i<=1;i++)this.shoot(e.sprite.x,e.sprite.y,aim+i*0.13,true,7+this.state.wave*0.35);
+          }
+        }else if(e.mode==="attack"){
+          e.phaseTime+=dt;
+          e.sprite.x+=e.direction*125*dt;e.sprite.y+=72*dt;
+          e.sprite.rotation=Phaser.Math.Linear(e.sprite.rotation,e.direction*0.28,dt*2.4);
+          if(e.phaseTime>0.62){e.mode="escape";e.phaseTime=0;}
+        }else if(e.mode==="escape"){
+          e.phaseTime+=dt;
+          e.sprite.x+=e.direction*235*dt;e.sprite.y-=28*dt;
+          e.sprite.rotation=Phaser.Math.Linear(e.sprite.rotation,e.direction*0.58,dt*2.8);
+          if(e.sprite.x<-75||e.sprite.x>this.scale.width+75||e.phaseTime>1.7){
+            e.sprite.x=e.direction>0?-45:this.scale.width+45;
+            e.sprite.y=-48+Math.abs(e.formationOffset)*0.28;
+            e.direction*=-1;e.mode="approach";e.phaseTime=0;
+          }
+        }
+      }else{
+        const stationY=e.kind===3?118:164;
+        const stationX=Phaser.Math.Clamp(e.formationOffset+this.scale.width/2,100,this.scale.width-100);
+        e.sprite.x=Phaser.Math.Linear(e.sprite.x,stationX+Math.sin(s.seconds*0.42+e.formationOffset)*24,dt*0.8);
+        e.sprite.y=Phaser.Math.Linear(e.sprite.y,stationY,dt*0.9);
+        e.sprite.rotation=Phaser.Math.Linear(e.sprite.rotation,Math.sin(s.seconds*0.7)*0.12,dt*1.4);
+        const aim=Phaser.Math.Angle.Between(e.sprite.x,e.sprite.y,p.x,p.y);
+        if(e.turret)e.turret.rotation=aim+Math.PI/2-e.sprite.rotation;
+        const cooldown=e.kind===3?1.15:2.15;
+        if(s.seconds-e.shot>cooldown){
+          const count=e.kind===3?9:3;
+          for(let i=0;i<count;i++){
+            const spread=e.kind===3?0.22:0.16;
+            this.shoot(e.sprite.x,e.sprite.y,aim+(i-(count-1)/2)*spread,true,e.kind===3?12:9);
+          }
+          e.shot=s.seconds;
+        }
+        if(e.kind===3)s.boss=Math.max(0,e.hp/e.max);
       }
-      if(dist<(e.kind===3?94:34)&&s.seconds-this.lastHit>1.5&&s.seconds>this.invulnerableUntil){
-        this.takeDamage(e.kind===3?12:6);
-        this.impact(p.x,p.y,0xff6178);
+      if(e.kind>=2&&dist<46&&s.seconds>this.invulnerableUntil&&s.seconds-this.lastHit>1.5){
+        this.takeDamage(e.kind===3?12:8);this.impact(p.x,p.y,0xff6178);
       }
-      if((this.bonuses.shield??0)>0&&dist<65){e.sprite.x-=Math.cos(a)*120*dt;e.sprite.y-=Math.sin(a)*120*dt;this.damageEnemy(e,8*dt);}
+      if((this.bonuses.shield??0)>0&&dist<65)this.damageEnemy(e,8*dt);
       if(e.sprite.active&&(this.bonuses.orbital??0)>0&&dist<100)this.damageEnemy(e,18*dt);
-      if(e.kind===3)s.boss=Math.max(0,e.hp/e.max);
     }
     for(const shot of this.shots){
       if(shot.missile&&!shot.hostile){
