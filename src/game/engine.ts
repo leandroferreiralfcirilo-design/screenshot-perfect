@@ -443,7 +443,7 @@ export class Arena extends Phaser.Scene {
           e.sprite.x+=(targetX-e.sprite.x)*Math.min(1,dt*0.42);
           e.sprite.y+=105*dt;
           const travel=Phaser.Math.Angle.Between(0,0,targetX-e.sprite.x,105);
-          e.sprite.rotation=Phaser.Math.Linear(e.sprite.rotation,travel+Math.PI/2,dt*2);
+          e.sprite.rotation=Phaser.Math.Linear(e.sprite.rotation,travel-Math.PI/2,dt*2);
           if(e.sprite.y>this.scale.height*0.31){
             e.mode="attack";e.phaseTime=0;
             const aim=Phaser.Math.Angle.Between(e.sprite.x,e.sprite.y,p.x,p.y);
@@ -452,12 +452,14 @@ export class Arena extends Phaser.Scene {
         }else if(e.mode==="attack"){
           e.phaseTime+=dt;
           e.sprite.x+=e.direction*125*dt;e.sprite.y+=72*dt;
-          e.sprite.rotation=Phaser.Math.Linear(e.sprite.rotation,e.direction*0.28,dt*2.4);
+          const heading=Phaser.Math.Angle.Between(0,0,e.direction*125,72);
+          e.sprite.rotation=Phaser.Math.Linear(e.sprite.rotation,heading-Math.PI/2,dt*2.4);
           if(e.phaseTime>0.62){e.mode="escape";e.phaseTime=0;}
         }else if(e.mode==="escape"){
           e.phaseTime+=dt;
           e.sprite.x+=e.direction*235*dt;e.sprite.y-=28*dt;
-          e.sprite.rotation=Phaser.Math.Linear(e.sprite.rotation,e.direction*0.58,dt*2.8);
+          const heading=Phaser.Math.Angle.Between(0,0,e.direction*235,-28);
+          e.sprite.rotation=Phaser.Math.Linear(e.sprite.rotation,heading-Math.PI/2,dt*2.8);
           if(e.sprite.x<-75||e.sprite.x>this.scale.width+75||e.phaseTime>1.7){
             e.sprite.x=e.direction>0?-45:this.scale.width+45;
             e.sprite.y=-48+Math.abs(e.formationOffset)*0.28;
