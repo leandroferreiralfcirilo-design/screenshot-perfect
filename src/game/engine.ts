@@ -77,6 +77,9 @@ export class Arena extends Phaser.Scene {
   firing = false;
   boosting = false;
   invulnerableUntil = 0;
+  velocity = { x: 0, y: 0 };
+  damageOverlay?: Phaser.GameObjects.Rectangle;
+  destroying = false;
   combo = 0;
   lastKill = 0;
   constructor(bridge: GameBridge, upgrades: Upgrades, muted: boolean) {
@@ -176,6 +179,9 @@ export class Arena extends Phaser.Scene {
     this.pilot = this.add.container(w/2,h/2,[exhaustGlow,flameOuter,flameInner,hull]).setDepth(15);
     this.hitFlash = this.add.circle(0,0,42,0x8cecff,0.08).setStrokeStyle(3,0x8cecff,0.85).setVisible(false).setDepth(14);
     this.state.hp = maxHealth(this.upgrades.health);
+    this.state.shield = 50;
+    this.damageOverlay = this.add.rectangle(w / 2, h / 2, w, h, 0xff1838, 0)
+      .setScrollFactor(0).setDepth(1000);
     this.keys = this.input.keyboard?.createCursorKeys();
     this.keyW=this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.W);
     this.keyA=this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.A);
@@ -301,6 +307,68 @@ export class Arena extends Phaser.Scene {
     }
     this.cameras.main.shake(large?260:95,large?0.009:0.0025);
   }
+  private takeDamage(amount: number) {
+    if (this.destroying || this.state.seconds < this.invulnerableUntil) return;
+    let remaining = amount;
+    const absorbed = Math.min(this.state.shield, remaining);
+    this.state.shield = Math.max(0, this.state.shield - absorbed);
+    remaining -= absorbed;
+    if (remaining > 0) this.state.hp = Math.max(0, this.state.hp - remaining);
+    this.lastHit = this.state.seconds;
+    this.invulnerableUntil = this.state.seconds + 1.5;
+    this.damageOverlay?.setAlpha(0.24);
+    this.tweens.killTweensOf(this.damageOverlay);
+    this.tweens.add({ targets: this.damageOverlay, alpha: 0, duration: 420, ease: "Sine.easeOut" });
+    this.hitFlash?.setVisible(true).setAlpha(0.9).setScale(1.25);
+    this.tweens.add({ targets: this.hitFlash, alpha: 0.18, scale: 1, duration: 1500, ease: "Sine.easeOut" });
+    this.cameras.main.shake(120, 0.003);
+    this.synth(115, 0.16);
+    if (this.state.hp <= 0) this.beginPlayerDestruction();
+  }
+
+  private beginPlayerDestruction() {
+    if (this.destroying || !this.pilot) return;
+    this.destroying = true;
+    this.frozen = true;
+    const p = this.pilot;
+    const x = p.x;
+    const y = p.y;
+    this.cameras.main.shake(420, 0.012);
+    const flash = this.add.circle(x, y, 12, 0xffffff, 0.95).setDepth(30)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: flash, radius: 115, alpha: 0, duration: 520, onComplete: () => flash.destroy() });
+    for (let i = 0; i < 34; i += 1) {
+      const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
+      const distance = Phaser.Math.Between(55, 190);
+      const fragment = this.add.rectangle(x, y, Phaser.Math.Between(3, 10), Phaser.Math.Between(8, 22),
+        i % 3 === 0 ? 0xffb45e : 0x9eafbf, 1).setDepth(28);
+      this.tweens.add({
+        targets: fragment, x: x + Math.cos(angle) * distance, y: y + Math.sin(angle) * distance,
+        angle: Phaser.Math.Between(-540, 540), alpha: 0, scale: 0.15,
+        duration: Phaser.Math.Between(650, 1150), ease: "Cubic.easeOut",
+        onComplete: () => fragment.destroy()
+      });
+    }
+    for (let i = 0; i < 26; i += 1) {
+      const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
+      const distance = Phaser.Math.Between(35, 145);
+      const particle = this.add.circle(x, y, Phaser.Math.Between(2, 6),
+        i % 2 === 0 ? 0xff7a3d : 0xc2c8ce, 0.82).setDepth(27);
+      this.tweens.add({
+        targets: particle, x: x + Math.cos(angle) * distance, y: y + Math.sin(angle) * distance - 35,
+        alpha: 0, scale: 2.4, duration: Phaser.Math.Between(700, 1200),
+        onComplete: () => particle.destroy()
+      });
+    }
+    p.setAlpha(0.35);
+    this.time.delayedCall(1200, () => {
+      p.destroy();
+      this.pilot = undefined;
+      this.bridge.stats({ ...this.state });
+      this.bridge.death();
+    });
+  }
+
   damageEnemy(e:Enemy,damage:number,critical=false) {
     e.hp-=damage;this.drawEnemyBar(e);
     if(critical)this.bridge.notice("ACERTO CRÍTICO!","critical");
@@ -323,10 +391,11 @@ export class Arena extends Phaser.Scene {
     if(id==="shield"&&!this.shieldVisual)this.shieldVisual=this.add.circle(0,0,65,0x58dcff,0.04).setStrokeStyle(2,0x58dcff,0.3);
     if(id==="orbital"&&!this.droneVisual){const glow=this.add.circle(0,0,14,0x6affcf,0.1).setStrokeStyle(1,0x6affcf,0.4);
       const core=this.add.ellipse(0,0,12,22,0xc6ffff,0.95);this.droneVisual=this.add.container(0,0,[glow,core]);}
-    this.state.hp=Math.min(maxHealth(this.upgrades.health),this.state.hp+15);this.frozen=false;
+    this.state.hp=Math.min(maxHealth(this.upgrades.health),this.state.hp+15);
+    this.state.shield=Math.min(50,this.state.shield+15);this.frozen=false;
   }
   revive() {
-    this.state.hp=maxHealth(this.upgrades.health);this.bonuses.double=(this.bonuses.double??0)+2;
+    this.state.hp=maxHealth(this.upgrades.health);this.state.shield=50;this.bonuses.double=(this.bonuses.double??0)+2;
     this.lastHit=this.state.seconds+3;this.enemies.forEach(e=>e.sprite.destroy());this.enemies=[];this.frozen=false;
   }
 
@@ -334,6 +403,7 @@ export class Arena extends Phaser.Scene {
     if(this.frozen||!this.pilot)return;
     const dt=Math.min(delta/1000,0.1),p=this.pilot,s=this.state;
     s.seconds+=dt;s.wave=waveAt(s.seconds);
+    if (s.seconds - this.lastHit >= 3) s.shield = Math.min(50, s.shield + 12 * dt);
     this.shieldVisual?.setPosition(p.x,p.y);this.hitFlash?.setPosition(p.x,p.y);
     this.hitFlash?.setVisible(s.seconds-this.lastHit<0.18);
     for(const star of this.stars){star.sprite.y+=star.speed*dt;if(star.sprite.y>this.scale.height+3){star.sprite.y=-3;star.sprite.x=Phaser.Math.Between(0,this.scale.width);}}
@@ -343,9 +413,15 @@ export class Arena extends Phaser.Scene {
     const y=Phaser.Math.Clamp(this.move.y+(this.keys?.down.isDown||this.keyS?.isDown?1:0)-(this.keys?.up.isDown||this.keyW?.isDown?1:0),-1,1);
     const boost=this.boosting||!!this.keyShift?.isDown;
     const speed=(boost?330:190)+this.upgrades.speed*14;
-    p.x=Phaser.Math.Clamp(p.x+x*speed*dt,35,this.scale.width-35);
-    p.y=Phaser.Math.Clamp(p.y+y*speed*dt,35,this.scale.height-35);
-    p.setRotation(Phaser.Math.Clamp(x*0.28,-0.35,0.35));
+    const targetX = x * speed;
+    const targetY = y * speed;
+    const response = 1 - Math.exp(-7.5 * dt);
+    this.velocity.x += (targetX - this.velocity.x) * response;
+    this.velocity.y += (targetY - this.velocity.y) * response;
+    p.x=Phaser.Math.Clamp(p.x+this.velocity.x*dt,35,this.scale.width-35);
+    p.y=Phaser.Math.Clamp(p.y+this.velocity.y*dt,35,this.scale.height-35);
+    const targetRoll = Phaser.Math.Clamp(-this.velocity.x / Math.max(speed, 1) * 0.42, -0.48, 0.48);
+    p.rotation = Phaser.Math.Linear(p.rotation, targetRoll, Math.min(1, dt * 8));
     s.propellant=Phaser.Math.Clamp(s.propellant+(Math.hypot(x,y)>0.12?-20:15)*dt,0,100);
     this.engineFlame?.setScale(1,boost?1.65:1+Math.hypot(x,y)*0.35);
     if(s.seconds-this.lastSpawn>Math.max(0.32,1.05-s.wave*0.055)){this.spawn(Phaser.Math.Between(0,Math.min(2,Math.floor(s.wave/2))));this.lastSpawn=s.seconds;}
@@ -372,8 +448,9 @@ export class Arena extends Phaser.Scene {
         for(let i=0;i<count;i++)this.shoot(e.sprite.x,e.sprite.y,a+(i-(count-1)/2)*(e.kind===3?0.19:0.16),true, e.kind===3?13:9);
         e.shot=s.seconds;
       }
-      if(dist<(e.kind===3?94:34)&&s.seconds-this.lastHit>0.85&&s.seconds>this.invulnerableUntil){
-        s.hp-=e.kind===3?22:14;this.lastHit=s.seconds;this.impact(p.x,p.y,0xff6178);this.tweens.add({targets:this.hitFlash,alpha:0.9,scale:1.3,duration:90,yoyo:true});
+      if(dist<(e.kind===3?94:34)&&s.seconds-this.lastHit>1.5&&s.seconds>this.invulnerableUntil){
+        this.takeDamage(e.kind===3?12:6);
+        this.impact(p.x,p.y,0xff6178);
       }
       if((this.bonuses.shield??0)>0&&dist<65){e.sprite.x-=Math.cos(a)*120*dt;e.sprite.y-=Math.sin(a)*120*dt;this.damageEnemy(e,8*dt);}
       if(e.sprite.active&&(this.bonuses.orbital??0)>0&&dist<100)this.damageEnemy(e,18*dt);
@@ -391,8 +468,8 @@ export class Arena extends Phaser.Scene {
       }
       shot.sprite.x+=shot.vx*dt;shot.sprite.y+=shot.vy*dt;
       if(shot.hostile){
-        if(Phaser.Math.Distance.Between(p.x,p.y,shot.sprite.x,shot.sprite.y)<20&&s.seconds>this.invulnerableUntil&&s.seconds-this.lastHit>0.45){
-          s.hp-=shot.damage;shot.sprite.destroy();this.lastHit=s.seconds;this.impact(p.x,p.y,0xff6478);
+        if(Phaser.Math.Distance.Between(p.x,p.y,shot.sprite.x,shot.sprite.y)<20&&s.seconds>this.invulnerableUntil&&s.seconds-this.lastHit>1.5){
+          this.takeDamage(shot.damage);shot.sprite.destroy();this.impact(p.x,p.y,0xff6478);
         }
       }else{
         for(const e of this.enemies){
@@ -408,7 +485,7 @@ export class Arena extends Phaser.Scene {
       if(d<19){gem.destroy();s.xp+=1/(5+s.level*2);this.synth(1000);if(s.xp>=1){s.xp=0;s.level++;this.frozen=true;this.bridge.level();}}
     }
     this.enemies=this.enemies.filter(e=>e.sprite.active);this.shots=this.shots.filter(shot=>shot.sprite.active);this.gems=this.gems.filter(gem=>gem.active);
-    if(s.hp<=0){s.hp=0;this.frozen=true;this.bridge.death();}
+    if(s.hp<=0&&!this.destroying){s.hp=0;this.beginPlayerDestruction();}
     if(s.seconds-this.emitted>0.1){this.bridge.stats({...s});this.emitted=s.seconds;}
   }
 }
