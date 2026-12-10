@@ -71,6 +71,7 @@ export class Arena extends Phaser.Scene {
   shieldVisual?: Phaser.GameObjects.Arc;
   droneVisual?: Phaser.GameObjects.Container;
   stars: Star[] = [];
+  asteroids: { sprite: Phaser.GameObjects.Arc; speed: number }[] = [];
   nebulae: { sprite: Phaser.GameObjects.Arc; speed: number }[] = [];
   engineFlame?: Phaser.GameObjects.Ellipse;
   hitFlash?: Phaser.GameObjects.Arc;
@@ -101,8 +102,11 @@ export class Arena extends Phaser.Scene {
     outline(g, [[128,20],[143,101],[222,151],[205,192],[157,169],[143,258],[113,258],[99,169],[51,192],[34,151],[113,101]], trim, 4);
     polygon(g, [[128,34],[139,104],[128,235],[117,104]], 0xc6d4df);
     polygon(g, [[128,58],[135,111],[128,152],[121,111]], 0x152b42);
-    g.fillStyle(0x8cecff, 0.88); g.fillEllipse(128, 112, 26, 54);
-    g.lineStyle(4, 0xe3fbff, 0.75); g.strokeEllipse(128, 112, 26, 54);
+    g.fillStyle(0x0b1c30, 1); g.fillEllipse(128, 112, 32, 62);
+    g.fillStyle(0x2d7192, 0.92); g.fillEllipse(128, 112, 26, 54);
+    g.fillStyle(0xc9f5ff, 0.34); g.fillEllipse(121, 98, 9, 27);
+    g.lineStyle(2, 0xe3fbff, 0.75); g.strokeEllipse(128, 112, 26, 54);
+    g.lineStyle(2, 0xffffff, 0.42); g.lineBetween(116, 89, 126, 75);
     // Twin gun barrels and armored engine nacelles.
     for (const side of [-1, 1]) {
       g.fillStyle(0x182638, 1); g.fillRoundedRect(128 + side * 66 - 7, 161, 14, 73, 5);
@@ -149,7 +153,18 @@ export class Arena extends Phaser.Scene {
         g.fillStyle(0x111e30,1);g.fillRoundedRect(128+side*58-13,198,26,50,6);
       }
       g.lineStyle(3,0xe3edf4,0.48);g.lineBetween(23,141,92,160);g.lineBetween(233,141,164,160);
+      // Four reactor cores make the capital ship read as a multi-engine fortress.
+      for (const [cx, cy, radius] of [[128,145,12],[83,188,9],[173,188,9],[128,230,10]]) {
+        g.fillStyle(0x0a1728,1);g.fillCircle(cx,cy,radius+5);
+        g.fillStyle(0x5ceaff,0.28);g.fillCircle(cx,cy,radius+3);
+        g.fillStyle(0xa8f7ff,0.96);g.fillCircle(cx,cy,radius);
+        g.fillStyle(0xffffff,0.82);g.fillCircle(cx-3,cy-3,Math.max(2,radius/3));
+      }
     }
+    // Port and starboard navigation lamps are baked into every ship silhouette.
+    g.fillStyle(0xff394f,0.98);g.fillCircle(25,151,5);
+    g.fillStyle(0x58ffae,0.98);g.fillCircle(231,151,5);
+    g.fillStyle(0xffffff,0.75);g.fillCircle(24,150,1.5);g.fillCircle(230,150,1.5);
     g.generateTexture(key, 256, 320);
     g.destroy();
   }
@@ -169,14 +184,24 @@ export class Arena extends Phaser.Scene {
         0xb8eaff, Phaser.Math.FloatBetween(0.2,0.85)).setDepth(-4 + layer);
       this.stars.push({ sprite: star, speed: 8 + layer * 18 });
     }
+    for (let i = 0; i < 16; i++) {
+      const size = Phaser.Math.Between(2, 7);
+      const rock = this.add.circle(Phaser.Math.Between(0,w), Phaser.Math.Between(0,h), size,
+        0x465568, Phaser.Math.FloatBetween(0.35,0.72)).setStrokeStyle(1,0x8a9aaa,0.38).setDepth(-1);
+      this.asteroids.push({ sprite: rock, speed: Phaser.Math.Between(34,82) });
+    }
     this.makeShipTexture("player-fighter-hd", 0);
     const hull = this.add.image(0, 0, "player-fighter-hd").setScale(0.39);
+    const portLamp = this.add.circle(-38, -5, 3.5, 0xff394f, 0.95).setBlendMode(Phaser.BlendModes.ADD);
+    const starboardLamp = this.add.circle(38, -5, 3.5, 0x58ffae, 0.95).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: portLamp, alpha: 0.22, yoyo: true, repeat: -1, duration: 520 });
+    this.tweens.add({ targets: starboardLamp, alpha: 0.22, yoyo: true, repeat: -1, duration: 710 });
     const exhaustGlow = this.add.ellipse(0, 48, 35, 60, 0x22bfff, 0.35).setBlendMode(Phaser.BlendModes.ADD);
     const flameOuter = this.add.ellipse(0, 57, 19, 64, 0x26aaff, 0.9).setBlendMode(Phaser.BlendModes.ADD);
     const flameInner = this.add.ellipse(0, 56, 9, 43, 0xc8ffff, 0.95).setBlendMode(Phaser.BlendModes.ADD);
     this.engineFlame = flameOuter;
     this.tweens.add({ targets: [flameOuter, flameInner], scaleY: 1.35, alpha: 0.6, yoyo: true, repeat: -1, duration: 90 });
-    this.pilot = this.add.container(w/2,h/2,[exhaustGlow,flameOuter,flameInner,hull]).setDepth(15);
+    this.pilot = this.add.container(w/2,h/2,[exhaustGlow,flameOuter,flameInner,hull,portLamp,starboardLamp]).setDepth(15);
     this.hitFlash = this.add.circle(0,0,42,0x8cecff,0.08).setStrokeStyle(3,0x8cecff,0.85).setVisible(false).setDepth(14);
     this.state.hp = maxHealth(this.upgrades.health);
     this.state.shield = 50;
@@ -407,6 +432,7 @@ export class Arena extends Phaser.Scene {
     this.shieldVisual?.setPosition(p.x,p.y);this.hitFlash?.setPosition(p.x,p.y);
     this.hitFlash?.setVisible(s.seconds-this.lastHit<0.18);
     for(const star of this.stars){star.sprite.y+=star.speed*dt;if(star.sprite.y>this.scale.height+3){star.sprite.y=-3;star.sprite.x=Phaser.Math.Between(0,this.scale.width);}}
+    for(const rock of this.asteroids){rock.sprite.y+=rock.speed*dt;if(rock.sprite.y>this.scale.height+12){rock.sprite.y=-12;rock.sprite.x=Phaser.Math.Between(0,this.scale.width);}}
     for(const haze of this.nebulae){haze.sprite.x+=haze.speed*dt;if(haze.sprite.x>this.scale.width+270)haze.sprite.x=-270;}
     this.droneVisual?.setPosition(p.x+Math.cos(s.seconds*2)*75,p.y+Math.sin(s.seconds*2)*75).setRotation(s.seconds*2);
     const x=Phaser.Math.Clamp(this.move.x+(this.keys?.right.isDown||this.keyD?.isDown?1:0)-(this.keys?.left.isDown||this.keyA?.isDown?1:0),-1,1);
