@@ -11,7 +11,8 @@ export function Battle({ upgrades, muted, product, finish }: {
   const container=useRef<HTMLDivElement>(null),scene=useRef<Arena|undefined>(undefined);
   const [stats,setStats]=useState({...emptyStats}),[modal,setModal]=useState(""),
     [choices,setChoices]=useState(enhancements.slice(0,3)),[revived,setRevived]=useState(false),
-    [error,setError]=useState(""),[notice,setNotice]=useState<{message:string;kind:string}|null>(null);
+    [error,setError]=useState(""),[notice,setNotice]=useState<{message:string;kind:string}|null>(null),
+    [runKey,setRunKey]=useState(0);
   const pending=useRef(false);
   useEffect(()=>{
     let disposed=false;let destroy:(()=>void)|undefined;
@@ -28,7 +29,7 @@ export function Battle({ upgrades, muted, product, finish }: {
       destroy=()=>{result.game.destroy(true);result.scene.audio?.close().catch(()=>undefined);};
     }).catch(()=>setError("A arena não carregou. Volte e tente novamente."));
     return()=>{disposed=true;scene.current?.setFiring(false);destroy?.();scene.current=undefined;};
-  },[upgrades,muted]);
+  },[upgrades,muted,runKey]);
   useEffect(()=>{
     if(!notice)return;
     const timer=window.setTimeout(()=>setNotice(null),1600);
@@ -51,7 +52,9 @@ export function Battle({ upgrades, muted, product, finish }: {
   return <div className="arena-screen">
     <header className="arena-hud">
       <div className="hud-life"><span className="text-mint">VIDA {Math.ceil(stats.hp)} / {maxHealth(upgrades.health)}</span>
-        <div className="meter"><progress value={stats.hp} max={maxHealth(upgrades.health)}/></div></div>
+        <div className="meter"><progress value={stats.hp} max={maxHealth(upgrades.health)}/></div>
+        <span className="text-cyan-300 text-xs">ESCUDO {Math.ceil(stats.shield)} / 50</span>
+        <div className="meter"><progress className="shield-meter" value={stats.shield} max={50}/></div></div>
       <div className="text-center display"><strong>{formatTime(stats.seconds)}</strong>
         <div className="text-muted-foreground text-xs">ONDA {stats.wave} · NÍVEL {stats.level}</div></div>
       <div className="hud-energy"><span><Gauge size={13}/> PROPULSÃO</span>
@@ -100,13 +103,24 @@ export function Battle({ upgrades, muted, product, finish }: {
           <Button variant="neon" asChild><a href={product.affiliate_url} target="_blank" rel="noopener noreferrer">Conferir na loja</a></Button></>}
         <Button variant="launch" className="w-full mt-4" onClick={()=>{if(scene.current)scene.current.frozen=false;setModal("");}}>Continuar missão</Button>
       </>:<>
-        <div className="eyebrow text-destructive"><X size={15}/> SINAL PERDIDO</div><h2 className="mt-3">A missão não acaba aqui.</h2>
-        <p>{formatTime(stats.seconds)} · Onda {stats.wave} · {stats.coins} moedas</p>
+        <div className="eyebrow text-destructive"><X size={15}/> RELATÓRIO FINAL DA MISSÃO</div>
+        <h2 className="mt-3">NAVE DESTRUÍDA — FIM DA MISSÃO</h2>
+        <div className="grid grid-cols-3 gap-3 my-5 text-center">
+          <div className="rounded-lg border border-white/10 bg-white/5 p-3"><strong className="block text-xl">{formatTime(stats.seconds)}</strong><small>Tempo sobrevivido</small></div>
+          <div className="rounded-lg border border-white/10 bg-white/5 p-3"><strong className="block text-xl">{stats.kills}</strong><small>Inimigos abatidos</small></div>
+          <div className="rounded-lg border border-white/10 bg-white/5 p-3"><strong className="block text-xl">{stats.coins}</strong><small>Moedas coletadas</small></div>
+        </div>
+        <p>Onda alcançada: {stats.wave}. A frota ainda precisa de você, piloto.</p>
         {product&&!revived?<><p>Reviva com vida cheia e sobrecarga laser ao conferir este achado exclusivo.</p>
           <img src={product.image_url} alt={product.name} className="h-40 w-full object-contain"/><h3>{product.name}</h3>
           <Button variant="launch" className="w-full" onClick={offer}>Conferir menor preço na loja</Button><p className="profile-note">Link de afiliado · A compra é opcional.</p>
         </>:<p>{revived?"Sua segunda chance foi utilizada.":"Novos achados estarão disponíveis em breve."}</p>}
-        <Button variant="panel" className="w-full mt-4" onClick={leave}>Guardar moedas e voltar</Button>
+        <Button variant="launch" className="w-full mt-4" onClick={()=>{
+          scene.current?.audio?.close().catch(()=>undefined);
+          setStats({...emptyStats});setRevived(false);setNotice(null);setError("");setModal("");
+          setRunKey(current=>current+1);
+        }}>REINICIAR MISSÃO</Button>
+        <Button variant="panel" className="w-full mt-2" onClick={leave}>Guardar moedas e voltar ao hangar</Button>
       </>}
     </section></div>}
   </div>;
