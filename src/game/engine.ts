@@ -80,85 +80,6 @@ export class Arena extends Phaser.Scene {
     this.muted = muted;
   }
 
-  private makeShipTexture(key: string, faction: number) {
-    if (this.textures.exists(key)) return;
-    const g = this.make.graphics({ x: 0, y: 0, add: false });
-    const metal = faction === 0 ? 0x60788f : faction === 3 ? 0x4c5268 : 0x76545d;
-    const trim = faction === 0 ? 0x5be6ff : faction === 3 ? 0xffbd59 : 0xff687b;
-    const dark = 0x101c2d;
-    // Layered armor plates, broad wings and a raised central fuselage.
-    polygon(g, [[128,12],[151,93],[236,145],[222,211],[165,185],[150,276],[106,276],[91,185],[34,211],[20,145],[105,93]], dark);
-    polygon(g, [[128,20],[143,101],[222,151],[205,192],[157,169],[143,258],[113,258],[99,169],[51,192],[34,151],[113,101]], metal);
-    outline(g, [[128,20],[143,101],[222,151],[205,192],[157,169],[143,258],[113,258],[99,169],[51,192],[34,151],[113,101]], trim, 4);
-    polygon(g, [[128,34],[139,104],[128,235],[117,104]], 0xc6d4df);
-    polygon(g, [[128,58],[135,111],[128,152],[121,111]], 0x152b42);
-    g.fillStyle(0x0b1c30, 1); g.fillEllipse(128, 112, 32, 62);
-    g.fillStyle(0x2d7192, 0.92); g.fillEllipse(128, 112, 26, 54);
-    g.fillStyle(0xc9f5ff, 0.34); g.fillEllipse(121, 98, 9, 27);
-    g.lineStyle(2, 0xe3fbff, 0.75); g.strokeEllipse(128, 112, 26, 54);
-    g.lineStyle(2, 0xffffff, 0.42); g.lineBetween(116, 89, 126, 75);
-    // Twin gun barrels and armored engine nacelles.
-    for (const side of [-1, 1]) {
-      g.fillStyle(0x182638, 1); g.fillRoundedRect(128 + side * 66 - 7, 161, 14, 73, 5);
-      g.fillStyle(trim, 0.95); g.fillRoundedRect(128 + side * 66 - 3, 177, 6, 40, 3);
-      g.fillStyle(0x0b1522, 1); g.fillRoundedRect(128 + side * 43 - 10, 205, 20, 53, 7);
-      g.fillStyle(0x54dfff, 0.9); g.fillEllipse(128 + side * 43, 251, 15, 9);
-      g.fillStyle(0xd6e6ef, 0.65); g.fillRect(128 + side * 84 - 3, 153, 6, 24);
-      g.fillStyle(0xffd27b, 0.95); g.fillCircle(128 + side * 91, 181, 4);
-    }
-    // Panel lines, rivets and engine glow create a high-resolution metallic finish.
-    g.lineStyle(2, 0xd7e4ef, 0.42);
-    g.lineBetween(128, 154, 128, 238); g.lineBetween(53, 159, 96, 176); g.lineBetween(203, 159, 160, 176);
-    g.lineBetween(63, 183, 93, 188); g.lineBetween(193, 183, 163, 188);
-    for (const [x,y] of [[52,151],[204,151],[75,195],[181,195],[111,221],[145,221],[128,77]]) {
-      g.fillStyle(0xf1fbff, 0.9); g.fillCircle(x, y, 3);
-    }
-    g.fillStyle(trim, 0.28); g.fillEllipse(128, 280, 58, 30);
-    g.fillStyle(0x8df4ff, 0.92); g.fillEllipse(128, 282, 26, 18);
-    if (faction === 1) {
-      polygon(g, [[108,126],[67,171],[83,205],[112,179]], 0x9aa9b7);
-      polygon(g, [[148,126],[189,171],[173,205],[144,179]], 0x9aa9b7);
-      g.fillStyle(trim,0.9); g.fillCircle(77,184,7); g.fillCircle(179,184,7);
-    } else if (faction === 2) {
-      // Heavy cruiser: reinforced side armor and paired rotating turret housings.
-      polygon(g, [[128,70],[165,105],[248,145],[237,218],[174,201],[151,268],[105,268],[82,201],[19,218],[8,145],[91,105]], 0x394b61);
-      outline(g, [[128,70],[165,105],[248,145],[237,218],[174,201],[151,268],[105,268],[82,201],[19,218],[8,145],[91,105]], trim, 4);
-      for (const side of [-1,1]) {
-        g.fillStyle(0x1a293b,1);g.fillRoundedRect(128+side*82-12,132,24,54,7);
-        g.fillStyle(trim,0.95);g.fillRoundedRect(128+side*82-4,112,8,55,3);
-        g.fillStyle(0xb6c7d4,0.9);g.fillCircle(128+side*82,137,9);
-      }
-      g.lineStyle(3,0xe1edf4,0.55);g.lineBetween(32,156,92,176);g.lineBetween(224,156,164,176);
-    } else if (faction === 3) {
-      // Capital dreadnought: broad armored carrier wings, command bridge and heavy batteries.
-      polygon(g, [[128,3],[163,70],[252,108],[247,228],[178,207],[158,293],[98,293],[78,207],[9,228],[4,108],[93,70]], 0x303c52);
-      outline(g, [[128,3],[163,70],[252,108],[247,228],[178,207],[158,293],[98,293],[78,207],[9,228],[4,108],[93,70]], trim, 5);
-      polygon(g, [[128,26],[151,87],[143,247],[113,247],[105,87]], 0xb3c0cd);
-      g.fillStyle(0x101a2a,1);g.fillRoundedRect(103,70,50,58,12);
-      g.fillStyle(0x9feeff,0.95);g.fillEllipse(128,91,33,22);
-      for (const side of [-1,1]) {
-        g.fillStyle(0x17283a,1);g.fillRoundedRect(128+side*91-10,119,20,86,7);
-        g.fillStyle(trim,0.95);g.fillRoundedRect(128+side*91-4,102,8,72,3);
-        g.fillStyle(0xd5e3ec,0.85);g.fillCircle(128+side*91,121,10);
-        g.fillStyle(0x111e30,1);g.fillRoundedRect(128+side*58-13,198,26,50,6);
-      }
-      g.lineStyle(3,0xe3edf4,0.48);g.lineBetween(23,141,92,160);g.lineBetween(233,141,164,160);
-      // Four reactor cores make the capital ship read as a multi-engine fortress.
-      for (const [cx, cy, radius] of [[128,145,12],[83,188,9],[173,188,9],[128,230,10]]) {
-        g.fillStyle(0x0a1728,1);g.fillCircle(cx,cy,radius+5);
-        g.fillStyle(0x5ceaff,0.28);g.fillCircle(cx,cy,radius+3);
-        g.fillStyle(0xa8f7ff,0.96);g.fillCircle(cx,cy,radius);
-        g.fillStyle(0xffffff,0.82);g.fillCircle(cx-3,cy-3,Math.max(2,radius/3));
-      }
-    }
-    // Port and starboard navigation lamps are baked into every ship silhouette.
-    g.fillStyle(0xff394f,0.98);g.fillCircle(25,151,5);
-    g.fillStyle(0x58ffae,0.98);g.fillCircle(231,151,5);
-    g.fillStyle(0xffffff,0.75);g.fillCircle(24,150,1.5);g.fillCircle(230,150,1.5);
-    g.generateTexture(key, 256, 320);
-    g.destroy();
-  }
-
   preload() {
     this.load.svg("player-ship", "/assets/ships/player.svg");
     this.load.svg("enemy-light", "/assets/ships/enemy_light.svg");
@@ -275,7 +196,6 @@ export class Arena extends Phaser.Scene {
     const hp=kind===3?520+this.state.wave*55:kind===2?130+this.state.wave*14:kind===1?48+this.state.wave*7:24+this.state.wave*4;
     const x=Phaser.Math.Clamp(p.x+Math.cos(angle)*radius,35,this.scale.width-35);
     const y=Phaser.Math.Clamp(p.y+Math.sin(angle)*radius,35,this.scale.height-35);
-    const faction=kind===3?3:kind===2?2:kind===1?1:0;
     const key=kind===3?"enemy-boss":kind===2?"enemy-cruiser":kind===1?"enemy-interceptor":"enemy-light";
     const scale=kind===3?0.88:kind===2?0.53:kind===1?0.31:0.25;
     const image=this.add.image(0,0,key).setScale(scale).setRotation(Math.PI);
