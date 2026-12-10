@@ -341,9 +341,11 @@ export class Arena extends Phaser.Scene {
     if (remaining > 0) this.state.hp = Math.max(0, this.state.hp - remaining);
     this.lastHit = this.state.seconds;
     this.invulnerableUntil = this.state.seconds + 1.5;
-    this.damageOverlay?.setAlpha(0.24);
-    this.tweens.killTweensOf(this.damageOverlay);
-    this.tweens.add({ targets: this.damageOverlay, alpha: 0, duration: 420, ease: "Sine.easeOut" });
+    if (this.damageOverlay) {
+      this.damageOverlay.setAlpha(0.24);
+      this.tweens.killTweensOf(this.damageOverlay);
+      this.tweens.add({ targets: this.damageOverlay, alpha: 0, duration: 420, ease: "Sine.easeOut" });
+    }
     this.hitFlash?.setVisible(true).setAlpha(0.9).setScale(1.25);
     this.tweens.add({ targets: this.hitFlash, alpha: 0.18, scale: 1, duration: 1500, ease: "Sine.easeOut" });
     this.cameras.main.shake(120, 0.003);
